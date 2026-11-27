@@ -35,6 +35,7 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
         wv.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            if (url.contains("instagram.com") || url.contains("facebook.com") || url.contains("fb.watch")) { userAgentString = DESKTOP_UA; useWideViewPort = true; loadWithOverviewMode = true }
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
         wv.webViewClient = object : WebViewClient() {
@@ -85,7 +86,7 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
                 }
             } catch (_: Exception) {}
             val now = System.currentTimeMillis()
-            if ((firstAt != 0L && now - firstAt > 2500) || now - startAt > 15000) finish() else ui.postDelayed(this, 800)
+            if ((firstAt != 0L && now - firstAt > 2500) || now - startAt > 22000) finish() else ui.postDelayed(this, 800)
         }
     }
 
@@ -105,6 +106,7 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
     }
 
     companion object {
+        const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         val JS = """(function(){
 document.querySelectorAll('video').forEach(function(v){try{v.muted=true;v.play()}catch(e){}});
 var b=document.querySelector('[aria-label="Play"]');if(b)try{b.click()}catch(e){}
@@ -117,6 +119,8 @@ var r2=/"video_versions"\s*:\s*\[(.*?)\]/g;
 var r3=/"url"\s*:\s*"(https?:[^"]+)"/g;
 document.querySelectorAll('script').forEach(function(s){var t=s.textContent||'';if(t.length<200||t.length>6000000)return;var m;
  r1.lastIndex=0;while((m=r1.exec(t)))o.push(un(m[1]));
+ var dm=/"video_dash_manifest"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(t);
+ if(dm){try{var x2=JSON.parse(dm[1]);var rb=/<BaseURL>([^<]+)<\/BaseURL>/g,q;while((q=rb.exec(x2)))o.push(un(q[1]))}catch(e){}}
  r2.lastIndex=0;while((m=r2.exec(t))){var x;r3.lastIndex=0;while((x=r3.exec(m[1])))o.push(un(x[1]))}});
 return JSON.stringify([document.title,o.filter(function(u){return !/\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(u)})])})()"""
 
