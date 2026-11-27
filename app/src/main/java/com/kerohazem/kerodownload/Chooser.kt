@@ -18,8 +18,10 @@ object Chooser {
      * Bandcamp, PeerTube...). Otherwise falls back to the media links the browser sniffed on the page.
      * [onUnsupported] is called when nothing is found.
      */
-    fun open(act: Activity, url: String, sniffed: List<String>, onUnsupported: (() -> Unit)? = null) {
+    fun open(act: Activity, url: String, sniffed: List<String>, pageTitle: String? = null, auto: Boolean = false, onUnsupported: (() -> Unit)? = null) {
         val pd = ProgressDialog(act).apply { setMessage("جاري تحليل الرابط..."); setCancelable(true); show() }
+        var sniffer: AutoSniffer? = null
+        pd.setOnCancelListener { sniffer?.cancel() }
         Thread {
             var title = ""; var thumb: String? = null
             var opts: List<Opt> = emptyList()
@@ -30,21 +32,35 @@ object Chooser {
                 opts = fromInfo(info)
             } catch (e: Exception) { /* unsupported or failed: fall back to sniffed */ }
             if (opts.isEmpty() && sniffed.isNotEmpty()) {
-                title = ""; opts = sniffed.map { fromSniffed(it) }
+                title = pageTitle ?: ""; opts = Cands.build(sniffed)
             }
-            act.runOnUiThread {
-                try { pd.dismiss() } catch (_: Exception) {}
-                if (opts.isEmpty()) {
-                    if (onUnsupported != null) onUnsupported()
-                    else Toast.makeText(act, "مفيش فيديو متعرف عليه. شغّل الفيديو الأول وجرب تاني", Toast.LENGTH_LONG).show()
-                    return@runOnUiThread
+            if (opts.isEmpty() && auto) {
+                act.runOnUiThread {
+                    pd.setMessage("جاري البحث عن الفيديو في الصفحة...")
+                    sniffer = AutoSniffer(act, url) { found, t ->
+                        Thread {
+                            val o = if (found.isEmpty()) emptyList() else Cands.build(found)
+                            act.runOnUiThread { try { pd.dismiss() } catch (_: Exception) {}; present(act, url, t ?: "", null, o, onUnsupported) }
+                        }.start()
+                    }.also { it.start() }
                 }
-                val name = title.ifEmpty { guessTitle(url) }
-                AlertDialog.Builder(act).setTitle(name.take(60))
-                    .setItems(opts.map { it.label }.toTypedArray()) { _, i -> enqueue(act, name, thumb, url, opts[i]) }
-                    .setNegativeButton("إلغاء", null).show()
+                return@Thread
             }
+            val t = title; val th = thumb; val o = opts
+            act.runOnUiThread { try { pd.dismiss() } catch (_: Exception) {}; present(act, url, t, th, o, onUnsupported) }
         }.start()
+    }
+
+    private fun present(act: Activity, url: String, title: String, thumb: String?, opts: List<Opt>, onUnsupported: (() -> Unit)?) {
+        if (opts.isEmpty()) {
+            if (onUnsupported != null) onUnsupported()
+            else Toast.makeText(act, "مفيش فيديو متعرف عليه. شغّل الفيديو الأول وجرب تاني", Toast.LENGTH_LONG).show()
+            return
+        }
+        val name = title.ifEmpty { guessTitle(url) }
+        AlertDialog.Builder(act).setTitle(name.take(60))
+            .setItems(opts.map { it.label }.toTypedArray()) { _, i -> enqueue(act, name, thumb, url, opts[i]) }
+            .setNegativeButton("إلغاء", null).show()
     }
 
     private fun guessTitle(url: String) =

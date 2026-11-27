@@ -123,7 +123,7 @@ class MainActivity : Activity() {
 
     /** A pasted or shared link: show the quality list, or open it in the browser if nothing is detected. */
     private fun open(u: String) {
-        Chooser.open(this, u, emptyList()) { loadUrl(u); showTab(1) }
+        Chooser.open(this, u, emptyList(), null, true) { loadUrl(u); showTab(1) }
     }
 
     private fun loadUrl(u: String) {
@@ -282,7 +282,7 @@ class MainActivity : Activity() {
 
     private fun chooseFromPage() {
         val u = web.url ?: return
-        Chooser.open(this, u, sniffed.toList())
+        Chooser.open(this, u, sniffed.toList(), web.title)
     }
 
     private fun addSniffed(u: String) { if (sniffed.add(u)) updateFab() }
@@ -385,7 +385,7 @@ class MainActivity : Activity() {
     override fun onDestroy() { ui.removeCallbacks(ticker); super.onDestroy() }
 
     companion object {
-        val MEDIA = Regex("\\.(mp4|m3u8|webm|mp3|m4a|mov|mkv|3gp)(\\?|#|$)", RegexOption.IGNORE_CASE)
+        val MEDIA = Regex("\\.(mp4|m3u8|webm|mp3|m4a|mov|mkv|3gp)(\\?|#|$)|mime_type=(video|audio)_|/video/tos/|video_dash|/v/t\\d+\\.\\d+-2/.+\\.mp4", RegexOption.IGNORE_CASE)
         const val PAGE_JS = "(function(){var o=[];document.querySelectorAll('video,audio,source').forEach(function(e){var s=e.currentSrc||e.src;if(s&&s.indexOf('http')==0)o.push(s)});return JSON.stringify(o)})()"
     }
 }
