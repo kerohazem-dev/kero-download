@@ -51,6 +51,36 @@ object Chooser {
         }.start()
     }
 
+    /** Resolves [url] into options without any UI. Calls [cb] on the main thread. Returns a cancel handle. */
+    fun resolve(act: Activity, url: String, cb: (String, String?, List<Opt>) -> Unit): () -> Unit {
+        var sniffer: AutoSniffer? = null
+        var cancelled = false
+        Thread {
+            var title = ""; var thumb: String? = null
+            var opts: List<Opt> = emptyList()
+            try {
+                val info = StreamInfo.getInfo(url)
+                title = info.name ?: "video"
+                thumb = info.thumbnails.firstOrNull()?.url
+                opts = fromInfo(info)
+            } catch (e: Exception) {}
+            if (opts.isNotEmpty() || cancelled) { val t = title; val th = thumb; val o = opts; act.runOnUiThread { if (!cancelled) cb(t, th, o) }; return@Thread }
+            act.runOnUiThread {
+                if (cancelled) return@runOnUiThread
+                sniffer = AutoSniffer(act, url) { found, t ->
+                    Thread {
+                        val o = if (found.isEmpty()) emptyList() else Cands.build(found, url)
+                        act.runOnUiThread { if (!cancelled) cb(t ?: "", null, o) }
+                    }.start()
+                }.also { it.start() }
+            }
+        }.start()
+        return { cancelled = true; sniffer?.cancel() }
+    }
+
+    fun enqueueOpt(act: Activity, title: String, thumb: String?, referer: String, o: Opt) = enqueue(act, title, thumb, referer, o)
+    fun nameFor(title: String, url: String) = title.ifEmpty { guessTitle(url) }
+
     private fun present(act: Activity, url: String, title: String, thumb: String?, opts: List<Opt>, onUnsupported: (() -> Unit)?) {
         if (opts.isEmpty()) {
             if (onUnsupported != null) { Toast.makeText(act, "ماقدرتش ألقط الفيديو تلقائي. شغّله هنا واضغط زر التحميل", Toast.LENGTH_LONG).show(); onUnsupported() }
