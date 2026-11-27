@@ -46,17 +46,31 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.scheme.orEmpty().startsWith("http")
         }
         holder.alpha = 0f
-        holder.addView(wv, FrameLayout.LayoutParams(360, 640))
-        (act.window.decorView as ViewGroup).addView(holder, FrameLayout.LayoutParams(360, 640))
+        val dm = act.resources.displayMetrics
+        holder.addView(wv, FrameLayout.LayoutParams(dm.widthPixels, dm.heightPixels))
+        (act.window.decorView as ViewGroup).addView(holder, FrameLayout.LayoutParams(dm.widthPixels, dm.heightPixels))
         wv.loadUrl(url)
         ui.postDelayed(poll, 1500)
     }
 
     private fun add(u: String) { if (found.add(u) && firstAt == 0L) firstAt = System.currentTimeMillis() }
 
+    private var polls = 0
+    private fun tap() {
+        try {
+            val x = wv.width / 2f; val y = wv.height * 0.4f
+            val t = android.os.SystemClock.uptimeMillis()
+            val d = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
+            val u = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0)
+            wv.dispatchTouchEvent(d); wv.dispatchTouchEvent(u); d.recycle(); u.recycle()
+        } catch (_: Exception) {}
+    }
+
     private val poll = object : Runnable {
         override fun run() {
             if (finished) return
+            polls++
+            if (polls == 3 || polls == 6 || polls == 10) tap()
             try {
                 wv.evaluateJavascript(JS) { res ->
                     try {
@@ -91,10 +105,20 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
     }
 
     companion object {
-        const val JS = "(function(){document.querySelectorAll('video').forEach(function(v){try{v.muted=true;v.play()}catch(e){}});" +
-            "var b=document.querySelector('[aria-label=\"Play\"]');if(b)try{b.click()}catch(e){};" +
-            "var o=[];document.querySelectorAll('video,audio,source').forEach(function(e){var s=e.currentSrc||e.src;if(s&&s.indexOf('http')==0)o.push(s)});" +
-            "document.querySelectorAll('meta[property=\"og:video\"],meta[property=\"og:video:secure_url\"]').forEach(function(m){if(m.content)o.push(m.content)});" +
-            "return JSON.stringify([document.title,o])})()"
+        val JS = """(function(){
+document.querySelectorAll('video').forEach(function(v){try{v.muted=true;v.play()}catch(e){}});
+var b=document.querySelector('[aria-label="Play"]');if(b)try{b.click()}catch(e){}
+var o=[];
+function un(s){return s.replace(/\\u0026/g,'&').replace(/\\u002F/g,'/').replace(/\\\//g,'/').replace(/&amp;/g,'&')}
+document.querySelectorAll('video,audio,source').forEach(function(e){var s=e.currentSrc||e.src;if(s&&s.indexOf('http')==0)o.push(s)});
+document.querySelectorAll('meta[property="og:video"],meta[property="og:video:secure_url"]').forEach(function(m){if(m.content)o.push(m.content)});
+var r1=/"(?:video_url|playable_url|playable_url_quality_hd|browser_native_hd_url|browser_native_sd_url|contentUrl|playAddr|downloadAddr|download_url|hd_src|sd_src)"\s*:\s*"(https?:[^"]+)"/g;
+var r2=/"video_versions"\s*:\s*\[(.*?)\]/g;
+var r3=/"url"\s*:\s*"(https?:[^"]+)"/g;
+document.querySelectorAll('script').forEach(function(s){var t=s.textContent||'';if(t.length<200||t.length>6000000)return;var m;
+ r1.lastIndex=0;while((m=r1.exec(t)))o.push(un(m[1]));
+ r2.lastIndex=0;while((m=r2.exec(t))){var x;r3.lastIndex=0;while((x=r3.exec(m[1])))o.push(un(x[1]))}});
+return JSON.stringify([document.title,o.filter(function(u){return !/\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(u)})])})()"""
+
     }
 }

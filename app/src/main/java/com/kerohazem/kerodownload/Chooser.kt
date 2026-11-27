@@ -32,14 +32,14 @@ object Chooser {
                 opts = fromInfo(info)
             } catch (e: Exception) { /* unsupported or failed: fall back to sniffed */ }
             if (opts.isEmpty() && sniffed.isNotEmpty()) {
-                title = pageTitle ?: ""; opts = Cands.build(sniffed)
+                title = pageTitle ?: ""; opts = Cands.build(sniffed, url)
             }
             if (opts.isEmpty() && auto) {
                 act.runOnUiThread {
                     pd.setMessage("جاري البحث عن الفيديو في الصفحة...")
                     sniffer = AutoSniffer(act, url) { found, t ->
                         Thread {
-                            val o = if (found.isEmpty()) emptyList() else Cands.build(found)
+                            val o = if (found.isEmpty()) emptyList() else Cands.build(found, url)
                             act.runOnUiThread { try { pd.dismiss() } catch (_: Exception) {}; present(act, url, t ?: "", null, o, onUnsupported) }
                         }.start()
                     }.also { it.start() }
@@ -53,7 +53,7 @@ object Chooser {
 
     private fun present(act: Activity, url: String, title: String, thumb: String?, opts: List<Opt>, onUnsupported: (() -> Unit)?) {
         if (opts.isEmpty()) {
-            if (onUnsupported != null) onUnsupported()
+            if (onUnsupported != null) { Toast.makeText(act, "ماقدرتش ألقط الفيديو تلقائي. شغّله هنا واضغط زر التحميل", Toast.LENGTH_LONG).show(); onUnsupported() }
             else Toast.makeText(act, "مفيش فيديو متعرف عليه. شغّل الفيديو الأول وجرب تاني", Toast.LENGTH_LONG).show()
             return
         }
