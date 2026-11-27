@@ -62,7 +62,9 @@ class ShareActivity : Activity() {
         sheet.addView(row)
     }
 
+    private var resolved: Triple<String, String?, List<Chooser.Opt>>? = null
     private fun show(title: String, thumb: String?, opts: List<Chooser.Opt>) {
+        resolved = Triple(title, thumb, opts)
         sheet.removeAllViews(); handle()
         sheet.addView(text("تنزيل", 20f, "#111111", true))
         if (opts.isEmpty()) {
@@ -74,36 +76,42 @@ class ShareActivity : Activity() {
             return
         }
         val name = Chooser.nameFor(title, url)
+        val vids = opts.filter { it.kind == "video" }; val auds = opts.filter { it.kind == "audio" }
         sheet.addView(text(name.take(70), 13f, "#888888").apply { setPadding(0, dp(4), 0, dp(6)) })
-        var sel: Chooser.Opt? = null
+        if (vids.isNotEmpty() && auds.isNotEmpty()) {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            fun typeRow(label: String, sub: String, items: List<Chooser.Opt>) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(14), dp(4), dp(14)); isClickable = true; setOnClickListener { qualities(name, thumb, label, items) } }
+                row.addView(text(label, 17f, "#222222", true)); row.addView(text(sub, 12f, "#999999"))
+                box.addView(row)
+            }
+            typeRow("فيديو MP4", "${vids.size} جودة • بصوت", vids)
+            typeRow("صوت فقط", "${auds.size} خيار", auds)
+            sheet.addView(box)
+        } else qualities(name, thumb, if (vids.isNotEmpty()) "فيديو" else "صوت", vids.ifEmpty { auds }, false, opts)
+    }
+
+    private fun qualities(name: String, thumb: String?, head: String, items: List<Chooser.Opt>, back: Boolean = true, all: List<Chooser.Opt> = emptyList()) {
+        sheet.removeAllViews(); handle()
+        sheet.addView(text("$head - اختار الجودة", 18f, "#111111", true))
+        var sel: Chooser.Opt? = items.firstOrNull()
         val radios = ArrayList<Pair<Chooser.Opt, TextView>>()
         fun refresh() { radios.forEach { (o, r) -> r.text = if (o === sel) "●" else "○"; r.setTextColor(Color.parseColor(if (o === sel) "#FF9A1F" else "#999999")) } }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun section(h: String, items: List<Chooser.Opt>) {
-            if (items.isEmpty()) return
-            list.addView(text(h, 13f, "#999999").apply { setPadding(0, dp(14), 0, dp(4)) })
-            for (o in items) {
-                val r = TextView(this).apply { textSize = 22f }
-                radios.add(o to r)
-                val row = LinearLayout(this).apply {
-                    gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); isClickable = true
-                    setOnClickListener { sel = o; refresh() }
-                }
-                row.addView(text(o.label, 15f, "#222222").apply { }, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(r)
-                list.addView(row)
-            }
+        for (o in items) {
+            val r = TextView(this).apply { textSize = 22f }
+            radios.add(o to r)
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); isClickable = true; setOnClickListener { sel = o; refresh() } }
+            row.addView(text(o.label, 15f, "#222222"), LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(r)
+            list.addView(row)
         }
-        val vids = opts.filter { it.kind == "video" }; val auds = opts.filter { it.kind == "audio" }
-        section("فيديو", vids); section("صوت", auds)
-        sel = vids.firstOrNull() ?: auds.firstOrNull(); refresh()
+        refresh()
         val sv = ScrollView(this).apply { addView(list) }
-        sheet.addView(sv, LinearLayout.LayoutParams(-1, -2).apply { })
-        sheet.addView(button("تنزيل") {
-            sel?.let { Chooser.enqueueOpt(this, name, thumb, url, it) }
-            finish()
-        })
-        sv.post { if (sv.height > resources.displayMetrics.heightPixels * 0.5) sv.layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.5).toInt()) }
+        sheet.addView(sv, LinearLayout.LayoutParams(-1, -2))
+        sheet.addView(button("تنزيل") { sel?.let { Chooser.enqueueOpt(this, name, thumb, url, it) }; finish() })
+        if (back) sheet.addView(text("رجوع", 14f, "#888888").apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0); setOnClickListener { cancel = cancel; resolved?.let { r -> show(r.first, r.second, r.third) } } })
+        sv.post { if (sv.height > resources.displayMetrics.heightPixels * 0.45) sv.layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.45).toInt()) }
     }
 
     private fun button(label: String, click: () -> Unit) = TextView(this).apply {
