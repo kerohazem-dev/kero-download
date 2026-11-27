@@ -233,24 +233,28 @@ class MainActivity : Activity() {
         web.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
             loadWithOverviewMode = true; useWideViewPort = true; builtInZoomControls = false
+            javaScriptCanOpenWindowsAutomatically = false; setSupportMultipleWindows(false)
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                if (AdBlock.shouldBlock(r.url)) return AdBlock.empty()
                 val u = r.url.toString()
                 if (MEDIA.containsMatchIn(u) && !u.contains("googlevideo.com")) ui.post { addSniffed(u) }
                 return null
             }
             override fun onPageStarted(v: WebView, url: String, f: android.graphics.Bitmap?) {
                 sniffed.clear(); updateFab(); urlBox.setText(url)
+                v.evaluateJavascript(AdBlock.CSS_JS, null)
             }
             override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) { urlBox.setText(url); sniffed.clear(); updateFab() }
             override fun onPageFinished(v: WebView, url: String) {
                 urlBox.setText(url)
+                v.evaluateJavascript(AdBlock.CSS_JS, null)
                 v.evaluateJavascript(PAGE_JS) { res -> res?.let { collect(it) } }
             }
-            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = !r.url.scheme.orEmpty().startsWith("http")
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = !r.url.scheme.orEmpty().startsWith("http") || AdBlock.shouldBlock(r.url)
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(v: WebView, p: Int) { progress.visibility = if (p < 100) View.VISIBLE else View.GONE; progress.progress = p }

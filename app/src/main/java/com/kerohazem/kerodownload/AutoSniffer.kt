@@ -40,6 +40,7 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
         wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                if (AdBlock.shouldBlock(r.url)) return AdBlock.empty()
                 val u = r.url.toString()
                 if (MainActivity.MEDIA.containsMatchIn(u)) ui.post { add(u) }
                 return null
