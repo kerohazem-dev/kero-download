@@ -17,6 +17,15 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.VibrationEffect
+import android.os.Vibrator
 
 /** Shows a floating download button over WhatsApp statuses and saves the status that is currently open. */
 class StatusService : AccessibilityService() {
@@ -29,9 +38,51 @@ class StatusService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         inst = this; connectedAt = System.currentTimeMillis()
+        try {
+            val f = IntentFilter(ACT_SAVE)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(rcv, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(rcv, f)
+        } catch (_: Exception) {}
     }
 
-    override fun onUnbind(intent: Intent?): Boolean { inst = null; hide(); return super.onUnbind(intent) }
+    private val rcv = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { saveCurrent() } }
+    private var msgView: TextView? = null
+
+    private fun notif(on: Boolean) {
+        try {
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            if (!on) { nm.cancel(7); return }
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("st", "حفظ الحالات", NotificationManager.IMPORTANCE_DEFAULT))
+            val pi = PendingIntent.getBroadcast(this, 7, Intent(ACT_SAVE).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "st") else Notification.Builder(this)
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("حفظ حالة واتساب").setContentText("دوس هنا لحفظ الحالة المفتوحة")
+                .setContentIntent(pi).setOngoing(true).setAutoCancel(false)
+            nm.notify(7, b.build())
+        } catch (_: Exception) {}
+    }
+
+    private fun buzz() {
+        try { (getSystemService(VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_: Exception) {}
+    }
+
+    /** In-app message pill, independent of Toast (some phones hide toasts from background services). */
+    private fun pill(t: String) = ui.post {
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            msgView?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+            val v = TextView(this).apply {
+                text = t; textSize = 15f; setTextColor(Color.WHITE); setPadding(dp(16), dp(10), dp(16), dp(10)); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { setColor(Color.parseColor("#E6202030")); cornerRadius = dp(20).toFloat() }
+            }
+            val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(110) }
+            wm.addView(v, lp); msgView = v
+            ui.postDelayed({ if (msgView === v) { try { wm.removeView(v) } catch (_: Exception) {}; msgView = null } }, 4500)
+        } catch (_: Exception) {}
+    }
+
+    fun saveNow() = saveCurrent()
+
+    override fun onUnbind(intent: Intent?): Boolean { inst = null; hide(); try { unregisterReceiver(rcv) } catch (_: Exception) {}; return super.onUnbind(intent) }
 
     fun preview() { ui.post { show(); ui.postDelayed({ hide() }, 7000) } }
 
@@ -59,7 +110,7 @@ class StatusService : AccessibilityService() {
             text = "⬇"; textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; elevation = dp(8).toFloat()
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#FF9A1F"), Color.parseColor("#E5239D"))).apply { shape = GradientDrawable.OVAL }
         }
-        val lp = WindowManager.LayoutParams(dp(58), dp(58), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        val lp = WindowManager.LayoutParams(dp(64), dp(64), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
             val dm = resources.displayMetrics
@@ -68,7 +119,7 @@ class StatusService : AccessibilityService() {
         var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
         tv.setOnTouchListener { v, ev ->
             when (ev.action) {
-                android.view.MotionEvent.ACTION_DOWN -> { sx = ev.rawX; sy = ev.rawY; ox = lp.x; oy = lp.y; moved = false; true }
+                android.view.MotionEvent.ACTION_DOWN -> { v.alpha = 0.6f; buzz(); sx = ev.rawX; sy = ev.rawY; ox = lp.x; oy = lp.y; moved = false; true }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val dx = ev.rawX - sx; val dy = ev.rawY - sy
                     if (moved || Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) {
@@ -78,25 +129,27 @@ class StatusService : AccessibilityService() {
                     }
                     true
                 }
+                android.view.MotionEvent.ACTION_CANCEL -> { v.alpha = 1f; true }
                 android.view.MotionEvent.ACTION_UP -> {
+                    v.alpha = 1f
                     if (moved) Store.prefs().edit().putInt("bx", lp.x).putInt("by", lp.y).apply() else saveCurrent()
                     true
                 }
                 else -> true
             }
         }
-        try { wm.addView(tv, lp); bubble = tv } catch (_: Exception) {}
+        try { wm.addView(tv, lp); bubble = tv; notif(true) } catch (_: Exception) {}
     }
 
     private fun hide() {
         val b = bubble ?: return
         try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(b) } catch (_: Exception) {}
-        bubble = null
+        bubble = null; notif(false)
     }
 
     override fun onDestroy() { hide(); super.onDestroy() }
 
-    private fun toast(s: String) = ui.post { Toast.makeText(this, s, Toast.LENGTH_LONG).show() }
+    private fun toast(s: String) { pill(s); ui.post { try { Toast.makeText(this, s, Toast.LENGTH_LONG).show() } catch (_: Exception) {} } }
 
     private fun saveCurrent() {
         if (busy) { toast("لسه بيحفظ، ثواني…"); return }
@@ -140,6 +193,7 @@ class StatusService : AccessibilityService() {
     companion object {
         @Volatile var inst: StatusService? = null
         @Volatile var connectedAt = 0L
+        const val ACT_SAVE = "com.kerohazem.kerodownload.SAVE_STATUS"
         val WA = setOf("com.whatsapp", "com.whatsapp.w4b")
         fun a11yOn(ctx: android.content.Context): Boolean {
             val s = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

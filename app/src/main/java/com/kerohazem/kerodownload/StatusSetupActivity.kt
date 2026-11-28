@@ -93,6 +93,16 @@ class StatusSetupActivity : Activity() {
                 else { sv.preview(); startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             })
 
+        card("4)", "تجربة الحفظ", running && files, "يحفظ آخر حالة واتساب نزلت على الموبايل (افتح حالة في واتساب الأول). بيظهرلك رسالة بالنتيجة أو السبب.",
+            btn("احفظ آخر حالة دلوقتي", false) {
+                val sv = StatusService.inst
+                if (sv == null) Toast.makeText(this, "الخدمة مش شغالة. فعّلها في خطوة 2", Toast.LENGTH_LONG).show()
+                else { sv.saveNow(); Toast.makeText(this, "جاري الحفظ…", Toast.LENGTH_SHORT).show() }
+            },
+            btn("اسمح بالإشعارات (زر احفظ في الإشعارات)", false) {
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 3)
+            })
+
         card("⚙", "لو الزر مظهرش على الحالة", always, "فعّل ده عشان الزر يظهر في كل شاشات واتساب (مش الحالات بس).",
             btn(if (always) "شغال: اضغط لإيقافه" else "اظهر الزر في كل شاشات واتساب", !always) {
                 Store.prefs().edit().putBoolean("alwaysBubble", !always).apply(); render()
