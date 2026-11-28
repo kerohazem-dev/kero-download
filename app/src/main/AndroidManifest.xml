@@ -48,7 +48,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".StatusSetupActivity" android:exported="false" />
-        <activity android:name=".StatusListActivity" android:exported="false" />
         <activity
             android:name=".PlayerActivity"
             android:exported="false"

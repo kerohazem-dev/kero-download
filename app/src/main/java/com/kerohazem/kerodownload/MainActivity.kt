@@ -115,9 +115,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
-    override fun onResume() { super.onResume(); StatusWatcher.paused = true }
-    override fun onPause() { super.onPause(); StatusWatcher.ignoreUntil = System.currentTimeMillis() + 2500; StatusWatcher.paused = false }
-
     private fun showTab(i: Int) {
         tab = i
         homeView.visibility = if (i == 0) View.VISIBLE else View.GONE
@@ -197,7 +194,7 @@ class MainActivity : Activity() {
             "▶ تجربة: اعرض الزر دلوقتي"
         )
         AlertDialog.Builder(this).setTitle("حفظ حالات واتساب")
-            .setMessage("فعّل 1 و 2، وبعدها افتح أي حالة في واتساب (أو بيزنس) هيظهر زر ⬇ على اليمين، اضغط عليه والحالة تتحفظ في Downloads/Kero Download.\nلو 2 رفض: معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.\n\nآخر شاشة واتساب اتشافت: " + (last ?: "لسه مفيش"))
+            .setMessage("فعّل 1 و 2، وبعدها افتح أي حالة في واتساب (أو بيزنس) هيظهر زر ⬇ على اليمين، اضغط عليه يفتحلك حالات الواتس تختار وتحفظ.\nلو 2 رفض: معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.\n\nآخر شاشة واتساب اتشافت: " + (last ?: "لسه مفيش"))
             .setItems(items) { _, i ->
                 try {
                     when (i) {

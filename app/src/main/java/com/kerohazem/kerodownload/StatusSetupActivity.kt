@@ -63,7 +63,7 @@ class StatusSetupActivity : Activity() {
         val files = StatusService.filesOn(); val a11y = StatusService.a11yOn(this); val running = StatusService.inst != null
         val always = Store.prefs().getBoolean("alwaysBubble", false)
         col.addView(tv("حفظ حالات واتساب", 22f, Color.WHITE, true))
-        col.addView(tv("زر ⬇ عائم يظهر فوق الحالة، تدوس عليه والحالة تتحفظ في Downloads/Kero Download. محتاج خطوتين مرة واحدة بس:", 13f, SUB).apply { setPadding(0, dp(6), 0, 0) })
+        col.addView(tv("زر ⬇ عائم يظهر فوق الحالة، تدوس عليه يفتحلك صفحة حالات الواتس تختار منها اللي عايزه وتحفظه. محتاج خطوتين مرة واحدة بس:", 13f, SUB).apply { setPadding(0, dp(6), 0, 0) })
 
         card("1)", "صلاحية الوصول لكل الملفات", files, "عشان التطبيق يقدر يقرأ الحالات اللي واتساب بيخزنها. هيفتحلك صفحة فيها مفتاح، شغّله ورجّع.",
             btn(if (files) "تمام (اضغط لو عايز تراجع)" else "افتح الإعداد وفعّله", !files) {
@@ -104,7 +104,7 @@ class StatusSetupActivity : Activity() {
             })
 
         card("5)", "طريقة تشتغل على كل الموبايلات", false, "لو الزر العائم ماشتغلش على موبايلك (أوبو/شاومي/سامسونج...): افتح قائمة الحالات من هنا واحفظ منها مباشرة. كمان فعّل 'العرض فوق التطبيقات' لزر أثبت.",
-            btn("افتح قائمة الحالات واحفظ", true) { startActivity(Intent(this, StatusListActivity::class.java)) },
+            btn("افتح حالات الواتس واحفظ", true) { startActivity(Intent(this, MainActivity::class.java).putExtra("tab", 3).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) },
             btn("فعّل العرض فوق التطبيقات (زر أثبت)", false) {
                 try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
             })

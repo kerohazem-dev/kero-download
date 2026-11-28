@@ -41,7 +41,6 @@ class StatusPage(private val act: Activity) : LinearLayout(act) {
     }
 
     fun refresh() {
-        StatusWatcher.paused = true
         body.removeAllViews()
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
             body.addView(TextView(act).apply {
@@ -119,18 +118,20 @@ class StatusPage(private val act: Activity) : LinearLayout(act) {
         }
     }
 
-    private fun copyOut(f: File) {
+    private fun copyOut(f: File): Boolean {
+        if (f.name in saved()) return false
         val ext = f.extension.lowercase().ifEmpty { "mp4" }
         val tmp = File(act.cacheDir, "st_${System.nanoTime()}.$ext")
         f.copyTo(tmp, true)
         Saver.save(act, tmp, "WhatsApp Status " + java.text.SimpleDateFormat("MMdd_HHmmss", java.util.Locale.US).format(java.util.Date(f.lastModified())) + "_" + (f.name.hashCode() and 0xfff), ext)
         val s = saved(); s.add(f.name); Store.prefs().edit().putStringSet("savedStatuses", s).apply()
+        return true
     }
 
     private fun saveOne(f: File, b: TextView?) {
         b?.text = "…"
         Thread {
-            val msg = try { copyOut(f); "اتحفظت في Downloads/Kero Download ✅" } catch (e: Exception) { "فشل الحفظ: " + (e.message ?: e.javaClass.simpleName) }
+            val msg = try { if (copyOut(f)) "اتحفظت في Downloads/Kero Download ✅" else "اتحفظت قبل كده ✅" } catch (e: Exception) { "فشل الحفظ: " + (e.message ?: e.javaClass.simpleName) }
             ui.post { Toast.makeText(act, msg, Toast.LENGTH_SHORT).show(); b?.text = if (msg.startsWith("اتحفظت")) "✅ اتحفظت" else "حفظ" }
         }.start()
     }
@@ -139,8 +140,8 @@ class StatusPage(private val act: Activity) : LinearLayout(act) {
         Toast.makeText(act, "جاري حفظ ${list.size}…", Toast.LENGTH_SHORT).show()
         Thread {
             var ok = 0
-            list.forEach { try { copyOut(it); ok++ } catch (_: Exception) {} }
-            ui.post { Toast.makeText(act, "اتحفظ $ok من ${list.size} ✅", Toast.LENGTH_LONG).show(); refresh() }
+            list.forEach { try { if (copyOut(it)) ok++ } catch (_: Exception) {} }
+            ui.post { Toast.makeText(act, "اتحفظ $ok جديد (والباقي كان محفوظ قبل كده) ✅", Toast.LENGTH_LONG).show(); refresh() }
         }.start()
     }
 }

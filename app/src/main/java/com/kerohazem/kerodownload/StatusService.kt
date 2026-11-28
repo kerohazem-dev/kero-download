@@ -38,7 +38,6 @@ class StatusService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         inst = this; connectedAt = System.currentTimeMillis()
-        try { StatusWatcher.ensure() } catch (_: Throwable) {}
         try {
             val f = IntentFilter(ACT_SAVE)
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(rcv, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(rcv, f)
@@ -53,9 +52,9 @@ class StatusService : AccessibilityService() {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             if (!on) { nm.cancel(7); return }
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("st", "حفظ الحالات", NotificationManager.IMPORTANCE_DEFAULT))
-            val pi = PendingIntent.getBroadcast(this, 7, Intent(ACT_SAVE).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val pi = PendingIntent.getActivity(this, 7, openTabIntent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "st") else Notification.Builder(this)
-            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("حفظ حالة واتساب").setContentText("دوس هنا لحفظ الحالة المفتوحة")
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("حفظ حالة واتساب").setContentText("دوس هنا تفتح حالات الواتس وتختار اللي عايزه")
                 .setContentIntent(pi).setOngoing(true).setAutoCancel(false)
             nm.notify(7, b.build())
         } catch (_: Exception) {}
@@ -81,7 +80,7 @@ class StatusService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
-    fun saveNow() = saveCurrent(600)
+    fun saveNow() = saveCurrent()
 
     override fun onUnbind(intent: Intent?): Boolean { inst = null; hide(); try { unregisterReceiver(rcv) } catch (_: Exception) {}; return super.onUnbind(intent) }
 
@@ -95,7 +94,6 @@ class StatusService : AccessibilityService() {
         if (pkg == packageName) return
         if (pkg in WA) {
             val l = cls.lowercase()
-            try { StatusWatcher.ensure() } catch (_: Throwable) {}
             if (cls.isNotEmpty()) Store.prefs().edit().putString("lastWaClass", cls).putLong("lastWaAt", System.currentTimeMillis()).apply()
             if (Store.prefs().getBoolean("alwaysBubble", false)) { show(); return }
             if (l.contains("status") && (l.contains("playback") || l.contains("viewer") || l.contains("story"))) show()
@@ -155,45 +153,15 @@ class StatusService : AccessibilityService() {
 
     private fun toast(s: String) { pill(s); ui.post { try { Toast.makeText(this, s, Toast.LENGTH_LONG).show() } catch (_: Exception) {} } }
 
+    /** No guessing: the quick action just opens the statuses tab so the user picks the exact one. */
     private fun saveCurrent(delayMs: Long = 0) {
-        if (busy) { toast("لسه بيحفظ، ثواني…"); return }
-        busy = true
         buzz()
-        doSave()
+        try { startActivity(openTabIntent()) }
+        catch (_: Exception) { toast("افتح تطبيق Kero Download وروح تبويب حالات الواتس") }
     }
 
-    private fun doSave() {
-        toast("جاري الحفظ…")
-        Thread {
-            try {
-                val dirs = StatusFiles.dirs()
-                if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-                    toast("لازم تفعّل صلاحية الوصول لكل الملفات")
-                    startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    return@Thread
-                }
-                val existing = dirs.filter { it.exists() }
-                if (existing.isEmpty()) { toast("مش لاقي فولدر .Statuses بتاع واتساب (الجهاز مش بيسمح أو واتساب لسه ماحملش حالات)"); return@Thread }
-                if (existing.none { it.canRead() && it.listFiles() != null }) { toast("فولدر .Statuses مقفول ومش قادر أقرأه. فعّل الوصول لكل الملفات"); return@Thread }
-                val files = StatusFiles.list().filter { System.currentTimeMillis() - it.lastModified() < 26 * 3600 * 1000 }
-                if (files.isEmpty()) { toast("مفيش حالة محفوظة مؤقتاً لسه. استنى الحالة تحمل وجرب تاني"); return@Thread }
-                StatusWatcher.ensure()
-                val viewed = StatusWatcher.current(20 * 60 * 1000L)
-                val pick: File = viewed ?: files.first()
-                val exact = viewed != null
-                var last = -1L; var tries = 0
-                while (tries < 8) { val n = pick.length(); if (n == last && n > 0) break; last = n; tries++; Thread.sleep(500) }
-                val ext = pick.extension.lowercase().ifEmpty { "mp4" }
-                val tmp = File(cacheDir, "st_${System.currentTimeMillis()}.$ext")
-                StatusWatcher.ignoreUntil = System.currentTimeMillis() + 4000
-                pick.copyTo(tmp, true)
-                Saver.save(this, tmp, "WhatsApp Status " + java.text.SimpleDateFormat("MMdd_HHmmss", java.util.Locale.US).format(java.util.Date()), ext)
-                toast(if (exact) "اتحفظت الحالة اللي شغالة ✅" else "اتحفظ آخر حالة نزلت. لو مش هي اختارها من تبويب حالات الواتس ✅")
-            } catch (e: Exception) {
-                toast("فشل الحفظ: " + (e.message ?: e.javaClass.simpleName))
-            } finally { busy = false }
-        }.start()
-    }
+    private fun openTabIntent() = Intent(this, MainActivity::class.java).putExtra("tab", 3)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
     companion object {
         @Volatile var inst: StatusService? = null
