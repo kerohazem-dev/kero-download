@@ -11,6 +11,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         Store.init(this)
+        AdBlock.load(this)
         NewPipe.init(AppDownloader(client), Localization("en", "US"))
     }
 

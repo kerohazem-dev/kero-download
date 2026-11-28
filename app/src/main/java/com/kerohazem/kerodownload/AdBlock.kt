@@ -6,6 +6,63 @@ import java.io.ByteArrayInputStream
 /** Blocks requests to known ad / tracker / popup hosts and hides leftover ad boxes. */
 object AdBlock {
     @Volatile var enabled = true
+    @Volatile var pageHost: String = ""
+    private val big = HashSet<String>(80000)
+    private val allow = HashSet<String>()
+    private var subs: List<String> = emptyList()
+    private var generic: String = "[]"
+    private val dom = HashMap<String, ArrayList<String>>()
+    @Volatile var loaded = false
+    @Volatile var ruleCount = 0
+
+    fun load(ctx: android.content.Context) {
+        Thread {
+            try {
+                fun lines(n: String) = ctx.assets.open(n).bufferedReader().readLines()
+                for (l in lines("ab_hosts.txt")) if (l.isNotBlank()) big.add(l.trim())
+                for (l in lines("ab_allow.txt")) if (l.isNotBlank()) allow.add(l.trim())
+                subs = lines("ab_sub.txt").filter { it.isNotBlank() }
+                generic = org.json.JSONArray(lines("ab_css.txt").filter { it.isNotBlank() }).toString()
+                for (l in lines("ab_dom.txt")) { val i = l.indexOf('\t'); if (i > 0) dom.getOrPut(l.substring(0, i)) { ArrayList() }.add(l.substring(i + 1)) }
+                ruleCount = big.size + subs.size
+                loaded = true
+            } catch (_: Exception) {}
+        }.start()
+    }
+
+    private fun suffixIn(h0: String, set: Set<String>): Boolean {
+        var h = h0.lowercase()
+        while (true) { if (h in set) return true; val i = h.indexOf('.'); if (i < 0) return false; h = h.substring(i + 1) }
+    }
+    private fun site(h: String): String { val p = h.split('.'); return if (p.size <= 2) h else p.takeLast(2).joinToString(".") }
+
+    /** Request-level decision with page context (call from the WebView request thread). */
+    fun block(url: android.net.Uri, isMain: Boolean): Boolean {
+        if (!enabled || isMain) return false
+        val host = url.host?.lowercase() ?: return false
+        val ph = pageHost
+        if (ph.isNotEmpty() && site(host) == site(ph)) return false
+        if (suffixIn(host, allow)) return false
+        if (blockedHost(host)) return true
+        if (loaded) {
+            if (suffixIn(host, big)) return true
+            val u = (host + (url.encodedPath ?: "") + (url.encodedQuery?.let { "?$it" } ?: "")).lowercase()
+            for (p in subs) if (u.contains(p)) return true
+        }
+        return false
+    }
+
+    /** JS that hides ads on [host] (generic + site-specific cosmetic rules). */
+    fun cosmeticJs(host: String): String {
+        if (!enabled || !loaded) return CSS_JS
+        val sp = ArrayList<String>()
+        var h = host.lowercase()
+        while (true) { dom[h]?.let { sp.addAll(it) }; val i = h.indexOf('.'); if (i < 0) break; h = h.substring(i + 1) }
+        val specific = org.json.JSONArray(sp).toString()
+        return "(function(){if(window.__kdCos===location.href)return;window.__kdCos=location.href;var st=document.createElement('style');(document.head||document.documentElement).appendChild(st);var sh=st.sheet;" +
+            "function ap(a,i){var e=Math.min(a.length,i+600);for(;i<e;i++){try{sh.insertRule(a[i]+'{display:none!important}',sh.cssRules.length)}catch(x){}}if(i<a.length)setTimeout(function(){ap(a,i)},30)}" +
+            "ap($specific,0);ap($generic,0);window.open=function(){return null}})()"
+    }
 
     private val hosts = setOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com", "googletagmanager.com", "googletagservices.com",

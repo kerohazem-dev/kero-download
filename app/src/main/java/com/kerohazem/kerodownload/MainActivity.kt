@@ -239,19 +239,21 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                if (AdBlock.shouldBlock(r.url)) return AdBlock.empty()
+                if (AdBlock.block(r.url, r.isForMainFrame)) return AdBlock.empty()
                 val u = r.url.toString()
                 if (MEDIA.containsMatchIn(u) && !u.contains("googlevideo.com")) ui.post { addSniffed(u) }
                 return null
             }
             override fun onPageStarted(v: WebView, url: String, f: android.graphics.Bitmap?) {
                 sniffed.clear(); updateFab(); urlBox.setText(url)
-                v.evaluateJavascript(AdBlock.CSS_JS, null)
+                AdBlock.pageHost = android.net.Uri.parse(url).host ?: ""
+                v.evaluateJavascript(AdBlock.cosmeticJs(AdBlock.pageHost), null)
             }
-            override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) { urlBox.setText(url); sniffed.clear(); updateFab() }
+            override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) {
+                AdBlock.pageHost = android.net.Uri.parse(url).host ?: ""; urlBox.setText(url); sniffed.clear(); updateFab() }
             override fun onPageFinished(v: WebView, url: String) {
                 urlBox.setText(url)
-                v.evaluateJavascript(AdBlock.CSS_JS, null)
+                v.evaluateJavascript(AdBlock.cosmeticJs(android.net.Uri.parse(url).host ?: ""), null)
                 v.evaluateJavascript(PAGE_JS) { res -> res?.let { collect(it) } }
             }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = !r.url.scheme.orEmpty().startsWith("http") || AdBlock.shouldBlock(r.url)
