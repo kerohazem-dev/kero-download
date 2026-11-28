@@ -63,6 +63,9 @@ object Chooser {
             var opts: List<Opt> = emptyList()
             if (IgFast.isIg(url)) {
                 try { IgFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
+            } else if (FbFast.isFb(url)) {
+                try { FbFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
+                if (opts.isEmpty()) { act.runOnUiThread { if (!cancelled) cb("", null, emptyList()) }; return@Thread }
             } else if (Regex("youtu|soundcloud|bandcamp|media\\.ccc|peertube|nicovideo").containsMatchIn(url)) {
                 try {
                     val info = StreamInfo.getInfo(url)
