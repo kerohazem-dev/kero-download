@@ -103,6 +103,12 @@ class StatusSetupActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 3)
             })
 
+        card("5)", "طريقة تشتغل على كل الموبايلات", false, "لو الزر العائم ماشتغلش على موبايلك (أوبو/شاومي/سامسونج...): افتح قائمة الحالات من هنا واحفظ منها مباشرة. كمان فعّل 'العرض فوق التطبيقات' لزر أثبت.",
+            btn("افتح قائمة الحالات واحفظ", true) { startActivity(Intent(this, StatusListActivity::class.java)) },
+            btn("فعّل العرض فوق التطبيقات (زر أثبت)", false) {
+                try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+            })
+
         card("⚙", "لو الزر مظهرش على الحالة", always, "فعّل ده عشان الزر يظهر في كل شاشات واتساب (مش الحالات بس).",
             btn(if (always) "شغال: اضغط لإيقافه" else "اظهر الزر في كل شاشات واتساب", !always) {
                 Store.prefs().edit().putBoolean("alwaysBubble", !always).apply(); render()

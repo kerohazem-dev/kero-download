@@ -73,7 +73,7 @@ class StatusService : AccessibilityService() {
                 text = t; textSize = 15f; setTextColor(Color.WHITE); setPadding(dp(16), dp(10), dp(16), dp(10)); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { setColor(Color.parseColor("#E6202030")); cornerRadius = dp(20).toFloat() }
             }
-            val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, ovType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(110) }
             wm.addView(v, lp); msgView = v
             ui.postDelayed({ if (msgView === v) { try { wm.removeView(v) } catch (_: Exception) {}; msgView = null } }, 4500)
@@ -101,6 +101,8 @@ class StatusService : AccessibilityService() {
         } else if (!pkg.contains("systemui") && !pkg.contains("inputmethod") && !pkg.contains("keyboard")) hide()
     }
 
+    private fun ovType() = if (Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(this)) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun show() {
@@ -110,7 +112,7 @@ class StatusService : AccessibilityService() {
             text = "⬇"; textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; elevation = dp(8).toFloat()
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#FF9A1F"), Color.parseColor("#E5239D"))).apply { shape = GradientDrawable.OVAL }
         }
-        val lp = WindowManager.LayoutParams(dp(64), dp(64), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        val lp = WindowManager.LayoutParams(dp(64), dp(64), ovType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.START
             val dm = resources.displayMetrics
@@ -158,10 +160,7 @@ class StatusService : AccessibilityService() {
         Thread {
             try {
                 val root = Environment.getExternalStorageDirectory()
-                val dirs = listOf(
-                    "Android/media/com.whatsapp/WhatsApp/Media/.Statuses", "WhatsApp/Media/.Statuses",
-                    "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses", "WhatsApp Business/Media/.Statuses"
-                ).map { File(root, it) }
+                val dirs = StatusFiles.dirs()
                 if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
                     toast("لازم تفعّل صلاحية الوصول لكل الملفات")
                     startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
