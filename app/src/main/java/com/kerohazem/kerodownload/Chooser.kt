@@ -11,6 +11,8 @@ import java.util.UUID
 object Chooser {
     class Opt(val label: String, val urls: List<String>, val ext: String, val kind: String)
 
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, List<Opt>>>()
+
     private fun resNum(r: String?) = Regex("\\d+").find(r ?: "")?.value?.toIntOrNull() ?: 0
 
     /**
@@ -55,15 +57,21 @@ object Chooser {
     fun resolve(act: Activity, url: String, cb: (String, String?, List<Opt>) -> Unit): () -> Unit {
         var sniffer: AutoSniffer? = null
         var cancelled = false
+        cache[url]?.let { c -> if (System.currentTimeMillis() - c.first < 600000) { act.runOnUiThread { cb(c.second, null, c.third) }; return { } } }
         Thread {
             var title = ""; var thumb: String? = null
             var opts: List<Opt> = emptyList()
-            try {
-                val info = StreamInfo.getInfo(url)
-                title = info.name ?: "video"
-                thumb = info.thumbnails.firstOrNull()?.url
-                opts = fromInfo(info)
-            } catch (e: Exception) {}
+            if (IgFast.isIg(url)) {
+                try { IgFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
+            } else if (Regex("youtu|soundcloud|bandcamp|media\\.ccc|peertube|nicovideo").containsMatchIn(url)) {
+                try {
+                    val info = StreamInfo.getInfo(url)
+                    title = info.name ?: "video"
+                    thumb = info.thumbnails.firstOrNull()?.url
+                    opts = fromInfo(info)
+                } catch (e: Exception) {}
+            }
+            if (opts.isNotEmpty()) cache[url] = Triple(System.currentTimeMillis(), title, opts)
             if (opts.isNotEmpty() || cancelled) { val t = title; val th = thumb; val o = opts; act.runOnUiThread { if (!cancelled) cb(t, th, o) }; return@Thread }
             act.runOnUiThread {
                 if (cancelled) return@runOnUiThread

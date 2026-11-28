@@ -72,7 +72,7 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
         override fun run() {
             if (finished) return
             polls++
-            if (polls == 3 || polls == 6 || polls == 10) tap()
+            if (polls == 4 || polls == 9 || polls == 16) tap()
             try {
                 wv.evaluateJavascript(JS) { res ->
                     try {
@@ -87,7 +87,7 @@ class AutoSniffer(private val act: Activity, private val url: String, private va
                 }
             } catch (_: Exception) {}
             val now = System.currentTimeMillis()
-            if ((firstAt != 0L && now - firstAt > 2500) || now - startAt > 22000) finish() else ui.postDelayed(this, 800)
+            if ((firstAt != 0L && now - firstAt > 1200) || now - startAt > 14000) finish() else ui.postDelayed(this, 400)
         }
     }
 
