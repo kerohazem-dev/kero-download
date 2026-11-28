@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var homeView: View
     private lateinit var browserView: View
     private lateinit var dlView: View
+    private lateinit var devView: View
     private lateinit var tabs: List<TextView>
     private var tab = 0
 
@@ -65,10 +66,10 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-        homeView = buildHome(); browserView = buildBrowser(); dlView = buildDownloads()
-        content.addView(homeView); content.addView(browserView); content.addView(dlView)
+        homeView = buildHome(); browserView = buildBrowser(); dlView = buildDownloads(); devView = buildDev()
+        content.addView(homeView); content.addView(browserView); content.addView(dlView); content.addView(devView)
         val nav = LinearLayout(this).apply { setBackgroundColor(CARD); orientation = LinearLayout.HORIZONTAL }
-        val names = listOf("الرئيسية", "المتصفح", "التحميلات")
+        val names = listOf("الرئيسية", "المتصفح", "التحميلات", "المطور")
         tabs = names.mapIndexed { i, n ->
             TextView(this).apply {
                 text = n; gravity = Gravity.CENTER; textSize = 14f; setPadding(0, dp(14), 0, dp(14))
@@ -118,6 +119,7 @@ class MainActivity : Activity() {
         homeView.visibility = if (i == 0) View.VISIBLE else View.GONE
         browserView.visibility = if (i == 1) View.VISIBLE else View.GONE
         dlView.visibility = if (i == 2) View.VISIBLE else View.GONE
+        devView.visibility = if (i == 3) View.VISIBLE else View.GONE
         tabs.forEachIndexed { k, t -> t.setTextColor(if (k == i) ACCENT else SUB) }
     }
 
@@ -172,6 +174,42 @@ class MainActivity : Activity() {
             letterSpacing = 0.08f; setPadding(0, dp(8), 0, dp(6))
         }, LinearLayout.LayoutParams(-1, -2))
         return col
+    }
+
+    private fun buildDev(): View {
+        val sv = android.widget.ScrollView(this)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(18), dp(22), dp(18), dp(24)) }
+        col.addView(TextView(this).apply { text = "معلومات المطور"; setTextColor(TXT); textSize = 22f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER })
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = bg(CARD, 20); setPadding(dp(18), dp(18), dp(18), dp(18)) }
+        card.addView(ImageView(this).apply { try { setImageBitmap(android.graphics.BitmapFactory.decodeStream(assets.open("ic_launcher_src.png"))) } catch (_: Exception) {} }, LinearLayout.LayoutParams(dp(72), dp(72)))
+        card.addView(TextView(this).apply { text = "Kero Download"; setTextColor(ACCENT); textSize = 20f; setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0, dp(8), 0, 0) })
+        card.addView(TextView(this).apply { text = "creat by KeRo Hazem"; setTextColor(TXT); textSize = 16f; setPadding(0, dp(4), 0, dp(2)); letterSpacing = 0.05f })
+        card.addView(TextView(this).apply { text = "النسخة " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }); setTextColor(SUB); textSize = 12f })
+        col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
+        val sup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = bg(CARD, 20); setPadding(dp(18), dp(18), dp(18), dp(18)) }
+        sup.addView(TextView(this).apply { text = "ادعم المطور"; setTextColor(TXT); textSize = 18f; setTypeface(null, android.graphics.Typeface.BOLD) })
+        sup.addView(TextView(this).apply { text = "لو التطبيق عجبك تقدر تدعمه عن طريق InstaPay"; setTextColor(SUB); textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(12)) })
+        val qrBox = FrameLayout(this).apply { background = bg(Color.WHITE, 16); setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        qrBox.addView(ImageView(this).apply {
+            adjustViewBounds = true
+            try { setImageBitmap(android.graphics.BitmapFactory.decodeStream(assets.open("instapay_qr.jpg"))) } catch (_: Exception) {}
+        }, FrameLayout.LayoutParams(-1, -2))
+        sup.addView(qrBox, LinearLayout.LayoutParams(dp(250), -2))
+        val handle = "kerohaz@instapay"
+        sup.addView(TextView(this).apply { text = handle; setTextColor(ACCENT); textSize = 17f; setTypeface(null, android.graphics.Typeface.BOLD); setPadding(0, dp(14), 0, dp(6)); setTextIsSelectable(true) })
+        sup.addView(TextView(this).apply {
+            text = "نسخ العنوان"; setTextColor(Color.parseColor("#2A1A00")); textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD)
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#FFB020"), Color.parseColor("#FF7A18"))).apply { cornerRadius = dp(22).toFloat() }
+            setOnClickListener {
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("instapay", handle))
+                Toast.makeText(this@MainActivity, "اتنسخ: $handle", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(dp(180), dp(44)))
+        col.addView(sup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        col.addView(TextView(this).apply { text = "شكرا لاستخدامك التطبيق ❤"; setTextColor(SUB); textSize = 12f; gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) })
+        sv.addView(col)
+        return sv
     }
 
     private fun go() {
