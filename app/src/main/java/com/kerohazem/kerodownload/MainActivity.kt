@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var browserView: View
     private lateinit var dlView: View
     private lateinit var devView: View
+    private lateinit var statusPage: StatusPage
     private lateinit var tabs: List<TextView>
     private var tab = 0
 
@@ -66,13 +67,13 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-        homeView = buildHome(); browserView = buildBrowser(); dlView = buildDownloads(); devView = buildDev()
-        content.addView(homeView); content.addView(browserView); content.addView(dlView); content.addView(devView)
+        homeView = buildHome(); browserView = buildBrowser(); dlView = buildDownloads(); devView = buildDev(); statusPage = StatusPage(this)
+        content.addView(homeView); content.addView(browserView); content.addView(dlView); content.addView(devView); content.addView(statusPage)
         val nav = LinearLayout(this).apply { setBackgroundColor(CARD); orientation = LinearLayout.HORIZONTAL }
-        val names = listOf("الرئيسية", "المتصفح", "التحميلات", "المطور")
+        val names = listOf("الرئيسية", "المتصفح", "التحميلات", "حالات الواتس", "المطور")
         tabs = names.mapIndexed { i, n ->
             TextView(this).apply {
-                text = n; gravity = Gravity.CENTER; textSize = 14f; setPadding(0, dp(14), 0, dp(14))
+                text = n; gravity = Gravity.CENTER; textSize = 12f; setPadding(0, dp(14), 0, dp(14))
                 setOnClickListener { showTab(i) }
             }.also { nav.addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
         }
@@ -114,12 +115,17 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
+    override fun onResume() { super.onResume(); StatusWatcher.paused = true }
+    override fun onPause() { super.onPause(); StatusWatcher.ignoreUntil = System.currentTimeMillis() + 2500; StatusWatcher.paused = false }
+
     private fun showTab(i: Int) {
         tab = i
         homeView.visibility = if (i == 0) View.VISIBLE else View.GONE
         browserView.visibility = if (i == 1) View.VISIBLE else View.GONE
         dlView.visibility = if (i == 2) View.VISIBLE else View.GONE
-        devView.visibility = if (i == 3) View.VISIBLE else View.GONE
+        statusPage.visibility = if (i == 3) View.VISIBLE else View.GONE
+        devView.visibility = if (i == 4) View.VISIBLE else View.GONE
+        if (i == 3) statusPage.refresh()
         tabs.forEachIndexed { k, t -> t.setTextColor(if (k == i) ACCENT else SUB) }
     }
 

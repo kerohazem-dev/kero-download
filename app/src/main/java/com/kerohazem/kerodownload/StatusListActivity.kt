@@ -36,7 +36,8 @@ class StatusListActivity : Activity() {
         sv.addView(col); setContentView(sv)
     }
 
-    override fun onResume() { super.onResume(); render() }
+    override fun onResume() { super.onResume(); StatusWatcher.paused = true; render() }
+    override fun onPause() { super.onPause(); StatusWatcher.ignoreUntil = System.currentTimeMillis() + 2500; StatusWatcher.paused = false }
 
     private fun render() {
         col.removeAllViews()
