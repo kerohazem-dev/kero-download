@@ -167,6 +167,10 @@ class MainActivity : Activity() {
         col.addView(grid)
         resultsList = ListView(this).apply { divider = null; dividerHeight = dp(8) }
         col.addView(resultsList, LinearLayout.LayoutParams(-1, 0, 1f))
+        col.addView(TextView(this).apply {
+            text = "creat by KeRo Hazem"; setTextColor(ACCENT); alpha = 0.7f; textSize = 12f; gravity = Gravity.CENTER
+            letterSpacing = 0.08f; setPadding(0, dp(8), 0, dp(6))
+        }, LinearLayout.LayoutParams(-1, -2))
         return col
     }
 
