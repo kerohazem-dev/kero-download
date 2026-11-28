@@ -169,7 +169,7 @@ class MainActivity : Activity() {
         col.addView(grid)
         col.addView(TextView(this).apply {
             text = "💬  حفظ حالات واتساب (زر عائم)"; setTextColor(TXT); textSize = 14f; background = bg(CARD, 16); setPadding(dp(16), dp(14), dp(16), dp(14))
-            setOnClickListener { statusSetup() }
+            setOnClickListener { startActivity(Intent(this@MainActivity, StatusSetupActivity::class.java)) }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) })
         resultsList = ListView(this).apply { divider = null; dividerHeight = dp(8) }
         col.addView(resultsList, LinearLayout.LayoutParams(-1, 0, 1f))

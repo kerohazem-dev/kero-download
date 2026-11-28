@@ -45,6 +45,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity android:name=".StatusSetupActivity" android:exported="false" />
         <activity
             android:name=".PlayerActivity"
             android:exported="false"
