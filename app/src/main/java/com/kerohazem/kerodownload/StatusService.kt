@@ -26,6 +26,15 @@ class StatusService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        inst = this; connectedAt = System.currentTimeMillis()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean { inst = null; hide(); return super.onUnbind(intent) }
+
+    fun preview() { ui.post { show(); ui.postDelayed({ hide() }, 7000) } }
+
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         e ?: return
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -34,7 +43,9 @@ class StatusService : AccessibilityService() {
         if (pkg == packageName) return
         if (pkg in WA) {
             val l = cls.lowercase()
-            if (l.contains("status") && (l.contains("playback") || l.contains("viewer") || l.contains("statusplayback"))) show()
+            if (cls.isNotEmpty()) Store.prefs().edit().putString("lastWaClass", cls).putLong("lastWaAt", System.currentTimeMillis()).apply()
+            if (Store.prefs().getBoolean("alwaysBubble", false)) { show(); return }
+            if (l.contains("status") && (l.contains("playback") || l.contains("viewer") || l.contains("story"))) show()
             else if (l.startsWith("com.whatsapp")) hide()
         } else if (!pkg.contains("systemui") && !pkg.contains("inputmethod") && !pkg.contains("keyboard")) hide()
     }
@@ -102,6 +113,8 @@ class StatusService : AccessibilityService() {
     }
 
     companion object {
+        @Volatile var inst: StatusService? = null
+        @Volatile var connectedAt = 0L
         val WA = setOf("com.whatsapp", "com.whatsapp.w4b")
         fun a11yOn(ctx: android.content.Context): Boolean {
             val s = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false

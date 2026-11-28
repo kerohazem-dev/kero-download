@@ -181,19 +181,28 @@ class MainActivity : Activity() {
     }
 
     private fun statusSetup() {
-        val f = StatusService.filesOn(); val a = StatusService.a11yOn(this)
+        val f = StatusService.filesOn(); val a = StatusService.a11yOn(this); val run = StatusService.inst != null
+        val always = Store.prefs().getBoolean("alwaysBubble", false)
+        val last = Store.prefs().getString("lastWaClass", null)
         val items = arrayOf(
             (if (f) "✅ " else "❌ ") + "1) صلاحية الوصول لكل الملفات",
-            (if (a) "✅ " else "❌ ") + "2) تشغيل خدمة الزر العائم (Kero Download)"
+            (if (a) "✅ " else "❌ ") + "2) تفعيل خدمة Kero Download في إمكانية الوصول" + (if (a && !run) "  (مفعّلة بس مش شغالة، اقفلها وشغلها تاني)" else if (run) "  (شغالة)" else ""),
+            (if (always) "✅ " else "⬜ ") + "3) إظهار الزر في كل شاشات واتساب (لو مظهرش على الستوري)",
+            "▶ تجربة: اعرض الزر دلوقتي"
         )
         AlertDialog.Builder(this).setTitle("حفظ حالات واتساب")
-            .setMessage("فعّل الخطوتين، وبعدها افتح أي حالة في واتساب (أو واتساب بيزنس) هيظهر زر ⬇ عائم، اضغط عليه والحالة تتحفظ في Downloads/Kero Download.\nلو الخطوة 2 رفضت، افتح معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.")
+            .setMessage("فعّل 1 و 2، وبعدها افتح أي حالة في واتساب (أو بيزنس) هيظهر زر ⬇ على اليمين، اضغط عليه والحالة تتحفظ في Downloads/Kero Download.\nلو 2 رفض: معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.\n\nآخر شاشة واتساب اتشافت: " + (last ?: "لسه مفيش"))
             .setItems(items) { _, i ->
                 try {
-                    if (i == 0) {
-                        if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
-                        else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 2)
-                    } else startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    when (i) {
+                        0 -> if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                             else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 2)
+                        1 -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        2 -> { Store.prefs().edit().putBoolean("alwaysBubble", !always).apply(); Toast.makeText(this, if (!always) "الزر هيظهر في كل شاشات واتساب" else "رجع للستوري بس", Toast.LENGTH_SHORT).show() }
+                        3 -> { val sv = StatusService.inst
+                               if (sv == null) Toast.makeText(this, "الخدمة مش شغالة. فعّلها من إمكانية الوصول الأول", Toast.LENGTH_LONG).show()
+                               else { sv.preview(); Toast.makeText(this, "افتح أي تطبيق تاني، الزر هيظهر 7 ثواني", Toast.LENGTH_SHORT).show() } }
+                    }
                 } catch (_: Exception) {}
             }.setNegativeButton("تمام", null).show()
     }
