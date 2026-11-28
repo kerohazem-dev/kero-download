@@ -79,7 +79,6 @@ class MainActivity : Activity() {
         }
         root.addView(nav, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         if (Build.VERSION.SDK_INT < 29) requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 2)
         showTab(intent.getIntExtra("tab", 0))
         handleIntent(intent)
@@ -113,6 +112,15 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this).setTitle("لينك منسوخ").setMessage(u.take(120))
                 .setPositiveButton("تحميل") { _, _ -> open(u) }.setNegativeButton("لا", null).show()
         } catch (_: Exception) {}
+    }
+
+    override fun onActivityResult(rc: Int, res: Int, data: Intent?) {
+        super.onActivityResult(rc, res, data)
+        if (rc == StatusPage.REQ_TREE) statusPage.onTree(res, data)
+    }
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
+        super.onRequestPermissionsResult(rc, p, r)
+        if (rc == StatusPage.REQ_READ && tab == 3) statusPage.refresh()
     }
 
     private fun showTab(i: Int) {
@@ -171,8 +179,8 @@ class MainActivity : Activity() {
         }
         col.addView(grid)
         col.addView(TextView(this).apply {
-            text = "💬  حفظ حالات واتساب (زر عائم)"; setTextColor(TXT); textSize = 14f; background = bg(CARD, 16); setPadding(dp(16), dp(14), dp(16), dp(14))
-            setOnClickListener { startActivity(Intent(this@MainActivity, StatusSetupActivity::class.java)) }
+            text = "💬  حالات واتساب"; setTextColor(TXT); textSize = 14f; background = bg(CARD, 16); setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener { showTab(3) }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) })
         resultsList = ListView(this).apply { divider = null; dividerHeight = dp(8) }
         col.addView(resultsList, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -181,33 +189,6 @@ class MainActivity : Activity() {
             letterSpacing = 0.08f; setPadding(0, dp(8), 0, dp(6))
         }, LinearLayout.LayoutParams(-1, -2))
         return col
-    }
-
-    private fun statusSetup() {
-        val f = StatusService.filesOn(); val a = StatusService.a11yOn(this); val run = StatusService.inst != null
-        val always = Store.prefs().getBoolean("alwaysBubble", false)
-        val last = Store.prefs().getString("lastWaClass", null)
-        val items = arrayOf(
-            (if (f) "✅ " else "❌ ") + "1) صلاحية الوصول لكل الملفات",
-            (if (a) "✅ " else "❌ ") + "2) تفعيل خدمة Kero Download في إمكانية الوصول" + (if (a && !run) "  (مفعّلة بس مش شغالة، اقفلها وشغلها تاني)" else if (run) "  (شغالة)" else ""),
-            (if (always) "✅ " else "⬜ ") + "3) إظهار الزر في كل شاشات واتساب (لو مظهرش على الستوري)",
-            "▶ تجربة: اعرض الزر دلوقتي"
-        )
-        AlertDialog.Builder(this).setTitle("حفظ حالات واتساب")
-            .setMessage("فعّل 1 و 2، وبعدها افتح أي حالة في واتساب (أو بيزنس) هيظهر زر ⬇ على اليمين، اضغط عليه يفتحلك حالات الواتس تختار وتحفظ.\nلو 2 رفض: معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.\n\nآخر شاشة واتساب اتشافت: " + (last ?: "لسه مفيش"))
-            .setItems(items) { _, i ->
-                try {
-                    when (i) {
-                        0 -> if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
-                             else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 2)
-                        1 -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        2 -> { Store.prefs().edit().putBoolean("alwaysBubble", !always).apply(); Toast.makeText(this, if (!always) "الزر هيظهر في كل شاشات واتساب" else "رجع للستوري بس", Toast.LENGTH_SHORT).show() }
-                        3 -> { val sv = StatusService.inst
-                               if (sv == null) Toast.makeText(this, "الخدمة مش شغالة. فعّلها من إمكانية الوصول الأول", Toast.LENGTH_LONG).show()
-                               else { sv.preview(); Toast.makeText(this, "افتح أي تطبيق تاني، الزر هيظهر 7 ثواني", Toast.LENGTH_SHORT).show() } }
-                    }
-                } catch (_: Exception) {}
-            }.setNegativeButton("تمام", null).show()
     }
 
     private fun buildDev(): View {
