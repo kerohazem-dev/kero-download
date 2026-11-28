@@ -58,11 +58,32 @@ class StatusService : AccessibilityService() {
         val tv = TextView(this).apply {
             text = "⬇"; textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; elevation = dp(8).toFloat()
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#FF9A1F"), Color.parseColor("#E5239D"))).apply { shape = GradientDrawable.OVAL }
-            setOnClickListener { saveCurrent() }
         }
         val lp = WindowManager.LayoutParams(dp(58), dp(58), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL; x = dp(12)
+            gravity = Gravity.TOP or Gravity.START
+            val dm = resources.displayMetrics
+            x = Store.prefs().getInt("bx", dm.widthPixels - dp(70)); y = Store.prefs().getInt("by", dm.heightPixels / 2)
+        }
+        var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
+        tv.setOnTouchListener { v, ev ->
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { sx = ev.rawX; sy = ev.rawY; ox = lp.x; oy = lp.y; moved = false; true }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - sx; val dy = ev.rawY - sy
+                    if (moved || Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) {
+                        moved = true
+                        lp.x = (ox + dx).toInt(); lp.y = (oy + dy).toInt()
+                        try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (moved) Store.prefs().edit().putInt("bx", lp.x).putInt("by", lp.y).apply() else saveCurrent()
+                    true
+                }
+                else -> true
+            }
         }
         try { wm.addView(tv, lp); bubble = tv } catch (_: Exception) {}
     }
@@ -78,8 +99,9 @@ class StatusService : AccessibilityService() {
     private fun toast(s: String) = ui.post { Toast.makeText(this, s, Toast.LENGTH_LONG).show() }
 
     private fun saveCurrent() {
-        if (busy) return
+        if (busy) { toast("لسه بيحفظ، ثواني…"); return }
         busy = true
+        toast("جاري الحفظ…")
         Thread {
             try {
                 val root = Environment.getExternalStorageDirectory()
@@ -92,11 +114,14 @@ class StatusService : AccessibilityService() {
                     startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     return@Thread
                 }
+                val existing = dirs.filter { it.exists() }
+                if (existing.isEmpty()) { toast("مش لاقي فولدر .Statuses بتاع واتساب (الجهاز مش بيسمح أو واتساب لسه ماحملش حالات)"); return@Thread }
+                if (existing.none { it.canRead() && it.listFiles() != null }) { toast("فولدر .Statuses مقفول ومش قادر أقرأه. فعّل الوصول لكل الملفات"); return@Thread }
                 val files = dirs.flatMap { it.listFiles()?.toList() ?: emptyList() }
                     .filter { it.isFile && it.length() > 0 && (it.extension.lowercase() in setOf("mp4", "jpg", "jpeg", "png", "webp", "gif")) }
                 val newest = files.maxByOrNull { it.lastModified() }
-                if (newest == null || System.currentTimeMillis() - newest.lastModified() > 10 * 60 * 1000) {
-                    toast("ماقدرتش ألقى الحالة. استنى ثانية لحد ما تحمل وجرب تاني"); return@Thread
+                if (newest == null || System.currentTimeMillis() - newest.lastModified() > 6 * 3600 * 1000) {
+                    toast("مفيش حالة محفوظة مؤقتاً لسه. استنى الحالة تحمل وجرب تاني"); return@Thread
                 }
                 // wait until the file stops growing (video still loading)
                 var last = -1L; var tries = 0
