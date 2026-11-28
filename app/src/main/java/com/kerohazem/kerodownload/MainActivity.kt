@@ -167,6 +167,10 @@ class MainActivity : Activity() {
             grid.addView(cell, lp)
         }
         col.addView(grid)
+        col.addView(TextView(this).apply {
+            text = "💬  حفظ حالات واتساب (زر عائم)"; setTextColor(TXT); textSize = 14f; background = bg(CARD, 16); setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener { statusSetup() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) })
         resultsList = ListView(this).apply { divider = null; dividerHeight = dp(8) }
         col.addView(resultsList, LinearLayout.LayoutParams(-1, 0, 1f))
         col.addView(TextView(this).apply {
@@ -174,6 +178,24 @@ class MainActivity : Activity() {
             letterSpacing = 0.08f; setPadding(0, dp(8), 0, dp(6))
         }, LinearLayout.LayoutParams(-1, -2))
         return col
+    }
+
+    private fun statusSetup() {
+        val f = StatusService.filesOn(); val a = StatusService.a11yOn(this)
+        val items = arrayOf(
+            (if (f) "✅ " else "❌ ") + "1) صلاحية الوصول لكل الملفات",
+            (if (a) "✅ " else "❌ ") + "2) تشغيل خدمة الزر العائم (Kero Download)"
+        )
+        AlertDialog.Builder(this).setTitle("حفظ حالات واتساب")
+            .setMessage("فعّل الخطوتين، وبعدها افتح أي حالة في واتساب (أو واتساب بيزنس) هيظهر زر ⬇ عائم، اضغط عليه والحالة تتحفظ في Downloads/Kero Download.\nلو الخطوة 2 رفضت، افتح معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.")
+            .setItems(items) { _, i ->
+                try {
+                    if (i == 0) {
+                        if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                        else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 2)
+                    } else startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {}
+            }.setNegativeButton("تمام", null).show()
     }
 
     private fun buildDev(): View {
