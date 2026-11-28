@@ -81,7 +81,13 @@ class DownloadService : Service() {
             if (parts.size == 2) {
                 val webm = job.ext == "webm"
                 out = File(dir, "${job.id}.${job.ext}")
-                Muxer.mux(parts[0], parts[1], out, webm)
+                var ok = false
+                try { ok = Muxer.mux(parts[0], parts[1], out, webm) } catch (e: Exception) { ok = false; try { out.delete() } catch (_: Exception) {} }
+                if (!ok) {
+                    // merge failed: keep the video file so the download never fails outright
+                    val raw = File(dir, "${job.id}.v.${job.ext}")
+                    if (!out.exists() || out.length() < 1000) { parts[0].copyTo(raw, true); raw.copyTo(out, true); raw.delete() }
+                }
                 parts.forEach { it.delete() }
             } else out = parts[0]
             job.savedUri = Saver.save(this, out, job.title, job.ext)

@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit
 /** Fast path for Instagram: the public embed page carries the video file (with sound) in its HTML. No WebView. */
 object IgFast {
     private val codeRe = Regex("instagram\\.com/(?:[^/?#]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)")
-    private const val DESK = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    private const val DESK = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
     private val http by lazy { App.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build() }
 
     fun isIg(url: String) = url.contains("instagram.com") || url.contains("instagr.am")
@@ -14,7 +14,7 @@ object IgFast {
     private fun clean(s: String) = s.replace(Regex("\\\\+u0026"), "&").replace(Regex("\\\\+/"), "/").replace("\\", "").replace("&amp;", "&")
 
     private fun get(u: String): Pair<String, String>? = try {
-        val r = Request.Builder().url(u).header("User-Agent", DESK).header("Accept-Language", "en-US,en;q=0.9").build()
+        val r = Request.Builder().url(u).header("User-Agent", DESK).header("Accept", "text/html,application/xhtml+xml,*/*;q=0.8").header("Accept-Language", "en-US,en;q=0.9").header("Sec-Fetch-Dest", "iframe").header("Sec-Fetch-Mode", "navigate").header("Sec-Fetch-Site", "cross-site").build()
         http.newCall(r).execute().use { if (it.isSuccessful) Pair(it.request.url.toString(), it.body?.string() ?: "") else null }
     } catch (_: Exception) { null }
 

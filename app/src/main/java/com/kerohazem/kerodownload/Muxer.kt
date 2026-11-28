@@ -8,7 +8,9 @@ import java.nio.ByteBuffer
 
 object Muxer {
     /** Merges a video-only file and an audio-only file into one container. */
-    fun mux(video: File, audio: File, out: File, webm: Boolean) {
+    /** Returns true if audio was merged, false if only video could be written. */
+    fun mux(video: File, audio: File, out: File, webm: Boolean): Boolean {
+        var vDoneOnly = false
         val ve = MediaExtractor().apply { setDataSource(video.absolutePath) }
         val ae = MediaExtractor().apply { setDataSource(audio.absolutePath) }
         val vt = firstTrack(ve, "video/") ?: throw RuntimeException("ملف الفيديو غير صالح")
@@ -17,11 +19,12 @@ object Muxer {
         val fmt = if (webm) MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
         val mx = MediaMuxer(out.absolutePath, fmt)
         val vi = mx.addTrack(ve.getTrackFormat(vt))
-        val ai = mx.addTrack(ae.getTrackFormat(at))
+        val ai = try { mx.addTrack(ae.getTrackFormat(at)) } catch (e: Exception) { -1 }
+        if (ai < 0) { vDoneOnly = true }
         mx.start()
         val buf = ByteBuffer.allocate(4 * 1024 * 1024)
         val info = MediaCodec.BufferInfo()
-        var vDone = false; var aDone = false
+        var vDone = false; var aDone = vDoneOnly
         while (!vDone || !aDone) {
             val vTime = if (vDone) Long.MAX_VALUE else ve.sampleTime.also { if (it < 0) vDone = true }
             val aTime = if (aDone) Long.MAX_VALUE else ae.sampleTime.also { if (it < 0) aDone = true }
@@ -37,6 +40,7 @@ object Muxer {
             ex.advance()
         }
         mx.stop(); mx.release(); ve.release(); ae.release()
+        return !vDoneOnly
     }
 
     private fun firstTrack(e: MediaExtractor, prefix: String): Int? {
