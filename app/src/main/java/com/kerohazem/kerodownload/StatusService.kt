@@ -44,7 +44,7 @@ class StatusService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
-    private val rcv = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { saveCurrent() } }
+    private val rcv = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { saveCurrent(900) } }
     private var msgView: TextView? = null
 
     private fun notif(on: Boolean) {
@@ -80,7 +80,7 @@ class StatusService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
-    fun saveNow() = saveCurrent()
+    fun saveNow() = saveCurrent(600)
 
     override fun onUnbind(intent: Intent?): Boolean { inst = null; hide(); try { unregisterReceiver(rcv) } catch (_: Exception) {}; return super.onUnbind(intent) }
 
@@ -153,13 +153,34 @@ class StatusService : AccessibilityService() {
 
     private fun toast(s: String) { pill(s); ui.post { try { Toast.makeText(this, s, Toast.LENGTH_LONG).show() } catch (_: Exception) {} } }
 
-    private fun saveCurrent() {
+    private fun saveCurrent(delayMs: Long = 250) {
         if (busy) { toast("لسه بيحفظ، ثواني…"); return }
         busy = true
-        toast("جاري الحفظ…")
+        buzz()
+        if (Build.VERSION.SDK_INT >= 30) {
+            // hide our own views so they are not in the screenshot, then grab the screen to find the exact status
+            bubble?.visibility = android.view.View.INVISIBLE
+            msgView?.visibility = android.view.View.INVISIBLE
+            ui.postDelayed({
+                try {
+                    takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                        override fun onSuccess(r: ScreenshotResult) {
+                            val bmp = try { android.graphics.Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) } catch (_: Throwable) { null }
+                            try { r.hardwareBuffer.close() } catch (_: Throwable) {}
+                            bubble?.visibility = android.view.View.VISIBLE
+                            doSave(bmp)
+                        }
+                        override fun onFailure(code: Int) { bubble?.visibility = android.view.View.VISIBLE; doSave(null) }
+                    })
+                } catch (_: Throwable) { bubble?.visibility = android.view.View.VISIBLE; doSave(null) }
+            }, delayMs)
+        } else doSave(null)
+    }
+
+    private fun doSave(shot: android.graphics.Bitmap?) {
+        toast("جاري التعرف على الحالة…")
         Thread {
             try {
-                val root = Environment.getExternalStorageDirectory()
                 val dirs = StatusFiles.dirs()
                 if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
                     toast("لازم تفعّل صلاحية الوصول لكل الملفات")
@@ -169,20 +190,25 @@ class StatusService : AccessibilityService() {
                 val existing = dirs.filter { it.exists() }
                 if (existing.isEmpty()) { toast("مش لاقي فولدر .Statuses بتاع واتساب (الجهاز مش بيسمح أو واتساب لسه ماحملش حالات)"); return@Thread }
                 if (existing.none { it.canRead() && it.listFiles() != null }) { toast("فولدر .Statuses مقفول ومش قادر أقرأه. فعّل الوصول لكل الملفات"); return@Thread }
-                val files = dirs.flatMap { it.listFiles()?.toList() ?: emptyList() }
-                    .filter { it.isFile && it.length() > 0 && (it.extension.lowercase() in setOf("mp4", "jpg", "jpeg", "png", "webp", "gif")) }
-                val newest = files.maxByOrNull { it.lastModified() }
-                if (newest == null || System.currentTimeMillis() - newest.lastModified() > 6 * 3600 * 1000) {
-                    toast("مفيش حالة محفوظة مؤقتاً لسه. استنى الحالة تحمل وجرب تاني"); return@Thread
-                }
-                // wait until the file stops growing (video still loading)
+                val files = StatusFiles.list().filter { System.currentTimeMillis() - it.lastModified() < 26 * 3600 * 1000 }
+                if (files.isEmpty()) { toast("مفيش حالة محفوظة مؤقتاً لسه. استنى الحالة تحمل وجرب تاني"); return@Thread }
+                val pick: File
+                if (shot != null) {
+                    val m = StatusMatcher.match(shot, files.take(14))
+                    if (m == null || m.second < 0.45f) {
+                        toast("مش متأكد أنهي حالة دي. اختارها من القائمة")
+                        startActivity(Intent(this, StatusListActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        return@Thread
+                    }
+                    pick = m.first
+                } else pick = files.first()
                 var last = -1L; var tries = 0
-                while (tries < 8) { val n = newest.length(); if (n == last && n > 0) break; last = n; tries++; Thread.sleep(500) }
-                val ext = newest.extension.lowercase().ifEmpty { "mp4" }
+                while (tries < 8) { val n = pick.length(); if (n == last && n > 0) break; last = n; tries++; Thread.sleep(500) }
+                val ext = pick.extension.lowercase().ifEmpty { "mp4" }
                 val tmp = File(cacheDir, "st_${System.currentTimeMillis()}.$ext")
-                newest.copyTo(tmp, true)
+                pick.copyTo(tmp, true)
                 Saver.save(this, tmp, "WhatsApp Status " + java.text.SimpleDateFormat("MMdd_HHmmss", java.util.Locale.US).format(java.util.Date()), ext)
-                toast("اتحفظت الحالة في Downloads/Kero Download ✅")
+                toast("اتحفظت الحالة دي بالظبط ✅ Downloads/Kero Download")
             } catch (e: Exception) {
                 toast("فشل الحفظ: " + (e.message ?: e.javaClass.simpleName))
             } finally { busy = false }
