@@ -33,6 +33,9 @@ object Chooser {
                 thumb = info.thumbnails.firstOrNull()?.url
                 opts = fromInfo(info)
             } catch (e: Exception) { /* unsupported or failed: fall back to sniffed */ }
+            if (opts.isEmpty() && CobaltFast.supports(url)) {
+                try { CobaltFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
+            }
             if (opts.isEmpty() && sniffed.isNotEmpty()) {
                 title = pageTitle ?: ""; opts = Cands.build(sniffed, url)
             }
@@ -65,7 +68,7 @@ object Chooser {
                 try { IgFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
             } else if (FbFast.isFb(url)) {
                 try { FbFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
-                if (opts.isEmpty()) { act.runOnUiThread { if (!cancelled) cb("", null, emptyList()) }; return@Thread }
+                if (opts.isEmpty() && !CobaltFast.supports(url)) { act.runOnUiThread { if (!cancelled) cb("", null, emptyList()) }; return@Thread }
             } else if (Regex("youtu|soundcloud|bandcamp|media\\.ccc|peertube|nicovideo").containsMatchIn(url)) {
                 try {
                     val info = StreamInfo.getInfo(url)
@@ -73,6 +76,9 @@ object Chooser {
                     thumb = info.thumbnails.firstOrNull()?.url
                     opts = fromInfo(info)
                 } catch (e: Exception) {}
+            }
+            if (opts.isEmpty() && !cancelled && CobaltFast.supports(url)) {
+                try { CobaltFast.resolve(url)?.let { title = it.first; opts = it.second } } catch (_: Exception) {}
             }
             if (opts.isNotEmpty()) cache[url] = Triple(System.currentTimeMillis(), title, opts)
             if (opts.isNotEmpty() || cancelled) { val t = title; val th = thumb; val o = opts; act.runOnUiThread { if (!cancelled) cb(t, th, o) }; return@Thread }
