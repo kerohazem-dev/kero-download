@@ -10,8 +10,8 @@ android {
         applicationId = "com.kerohazem.kerodownload"
         minSdk = 24
         targetSdk = 34
-        versionCode = 29
-        versionName = "3.1.4"
+        versionCode = 30
+        versionName = "3.1.5"
     }
     buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }
     lint { checkReleaseBuilds = false; abortOnError = false }
