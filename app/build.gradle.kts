@@ -10,8 +10,8 @@ android {
         applicationId = "com.kerohazem.kerodownload"
         minSdk = 24
         targetSdk = 34
-        versionCode = 26
-        versionName = "3.1.1"
+        versionCode = 27
+        versionName = "3.1.2"
     }
     buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }
     lint { checkReleaseBuilds = false; abortOnError = false }
@@ -29,5 +29,6 @@ android {
 dependencies {
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.webkit:webkit:1.11.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }

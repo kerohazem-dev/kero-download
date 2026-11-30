@@ -96,7 +96,7 @@ class MainActivity : Activity() {
             val t = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
             val u = Regex("https?://\\S+").find(t)?.value ?: return
             i.action = null
-            open(u)
+            if (i.getBooleanExtra("browse", false)) { i.removeExtra("browse"); loadUrl(u); showTab(1) } else open(u)
         }
     }
 
@@ -136,7 +136,8 @@ class MainActivity : Activity() {
 
     /** A pasted or shared link: show the quality list, or open it in the browser if nothing is detected. */
     private fun open(u: String) {
-        Chooser.open(this, u, emptyList(), null, true) { loadUrl(u); showTab(1) }
+        // Same flow as sharing a link to the app: the bottom sheet with the quality list.
+        startActivity(Intent(this, ShareActivity::class.java).putExtra(Intent.EXTRA_TEXT, u))
     }
 
     private fun loadUrl(u: String) {
@@ -287,6 +288,7 @@ class MainActivity : Activity() {
         col.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
 
         web = WebView(this)
+        YtAds.install(web)
         web.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
             loadWithOverviewMode = true; useWideViewPort = true; builtInZoomControls = false
@@ -305,6 +307,7 @@ class MainActivity : Activity() {
                 sniffed.clear(); updateFab(); urlBox.setText(url)
                 AdBlock.pageHost = android.net.Uri.parse(url).host ?: ""
                 v.evaluateJavascript(AdBlock.cosmeticJs(AdBlock.pageHost), null)
+                if (!YtAds.docStart) v.evaluateJavascript(YtAds.JS, null)
             }
             override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) {
                 AdBlock.pageHost = android.net.Uri.parse(url).host ?: ""; urlBox.setText(url); sniffed.clear(); updateFab() }

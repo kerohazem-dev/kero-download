@@ -70,7 +70,7 @@ class ShareActivity : Activity() {
         if (opts.isEmpty()) {
             sheet.addView(text("ماقدرتش ألقط الفيديو من الرابط ده تلقائي.", 15f, "#444444").apply { setPadding(0, dp(20), 0, dp(14)) })
             sheet.addView(button("افتح في التطبيق") {
-                startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra("browse", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 finish()
             })
             return

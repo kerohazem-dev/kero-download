@@ -13,6 +13,30 @@ object Chooser {
 
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, String, List<Opt>>>()
 
+    /** Canonical YouTube watch URL for any youtube link form (m., music., shorts, live, embed, youtu.be). Others unchanged. */
+    fun canon(url: String): String {
+        val u = try { android.net.Uri.parse(url) } catch (_: Exception) { return url }
+        val h = (u.host ?: "").lowercase()
+        val seg = u.pathSegments
+        val id: String? = when {
+            h == "youtu.be" -> seg.firstOrNull()
+            h.endsWith("youtube.com") || h.endsWith("youtube-nocookie.com") ->
+                u.getQueryParameter("v") ?: if (seg.size >= 2 && seg[0] in setOf("shorts", "live", "embed", "v")) seg[1] else null
+            else -> null
+        }
+        return if (id != null && Regex("[\\w-]{11}").matches(id)) "https://www.youtube.com/watch?v=$id" else url
+    }
+
+    /** StreamInfo with the canonical URL first, then the original, with one retry for transient failures. */
+    private fun streamInfo(url: String): StreamInfo {
+        val c = canon(url)
+        var last: Exception? = null
+        for (u in if (c == url) listOf(c, c) else listOf(c, c, url)) {
+            try { return StreamInfo.getInfo(u) } catch (e: Exception) { last = e }
+        }
+        throw last ?: Exception("no info")
+    }
+
     private fun resNum(r: String?) = Regex("\\d+").find(r ?: "")?.value?.toIntOrNull() ?: 0
 
     /**
@@ -28,7 +52,7 @@ object Chooser {
             var title = ""; var thumb: String? = null
             var opts: List<Opt> = emptyList()
             try {
-                val info = StreamInfo.getInfo(url)
+                val info = streamInfo(url)
                 title = info.name ?: "video"
                 thumb = info.thumbnails.firstOrNull()?.url
                 opts = fromInfo(info)
@@ -68,7 +92,7 @@ object Chooser {
                 if (opts.isEmpty()) { act.runOnUiThread { if (!cancelled) cb("", null, emptyList()) }; return@Thread }
             } else if (Regex("youtu|soundcloud|bandcamp|media\\.ccc|peertube|nicovideo").containsMatchIn(url)) {
                 try {
-                    val info = StreamInfo.getInfo(url)
+                    val info = streamInfo(url)
                     title = info.name ?: "video"
                     thumb = info.thumbnails.firstOrNull()?.url
                     opts = fromInfo(info)

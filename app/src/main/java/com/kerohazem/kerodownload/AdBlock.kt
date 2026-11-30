@@ -41,6 +41,7 @@ object AdBlock {
         if (!enabled || isMain) return false
         val host = url.host?.lowercase() ?: return false
         val ph = pageHost
+        if ((host == "youtube.com" || host.endsWith(".youtube.com")) && ytAdPath.containsMatchIn(url.encodedPath ?: "")) return true
         if (ph.isNotEmpty() && site(host) == site(ph)) return false
         if (suffixIn(host, allow)) return false
         if (blockedHost(host)) return true
@@ -81,6 +82,7 @@ object AdBlock {
         "realsrv.com", "syndication.realsrv.com", "mc.yandex.ru", "an.yandex.ru", "yandexadexchange.net", "adskeeper.com", "lentainform.com"
     )
 
+    private val ytAdPath = Regex("^/(api/stats/ads|pagead/|ptracking|pcs/activeview|get_midroll_info)")
     private val pathHint = Regex("/(ads?|adserver|banner|popunder|pop-under|adframe)[/._?-]", RegexOption.IGNORE_CASE)
 
     fun blockedHost(host: String?): Boolean {
