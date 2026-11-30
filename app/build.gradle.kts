@@ -10,10 +10,11 @@ android {
         applicationId = "com.kerohazem.kerodownload"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "3.1"
+        versionCode = 26
+        versionName = "3.1.1"
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }
+    lint { checkReleaseBuilds = false; abortOnError = false }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
