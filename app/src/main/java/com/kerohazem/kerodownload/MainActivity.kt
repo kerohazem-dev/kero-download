@@ -3,6 +3,7 @@ package com.kerohazem.kerodownload
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.widget.Toast
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
@@ -46,6 +47,29 @@ class MainActivity : Activity() {
     private lateinit var searchBox: EditText
     private lateinit var resultsList: ListView
     private lateinit var web: WebView
+
+    private val QUALITIES = listOf("تلقائي (YouTube يختار)" to "auto", "144p" to "tiny", "240p" to "small", "360p" to "medium", "480p" to "large", "720p HD" to "hd720", "1080p Full HD" to "hd1080", "1440p" to "hd1440", "2160p 4K" to "hd2160")
+
+    private fun pickQuality() {
+        val cur = Store.prefs().getString("ytq", "auto") ?: "auto"
+        val names = QUALITIES.map { (n, c) -> (if (c == cur || (cur.isEmpty() && c == "auto")) "● " else "○ ") + n }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("جودة تشغيل يوتيوب في المتصفح").setItems(names) { _, i ->
+            val c = QUALITIES[i].second
+            Store.prefs().edit().putString("ytq", if (c == "auto") "" else c).apply()
+            applyQuality(c, true)
+        }.show()
+    }
+
+    private fun applyQuality(q: String, toast: Boolean) {
+        if (!(web.url ?: "").contains("youtube.com")) { if (toast) Toast.makeText(this, "الجودة بتتطبق على فيديوهات يوتيوب في المتصفح. حدد الجودة وافتح فيديو.", Toast.LENGTH_LONG).show(); return }
+        val js = "(function(){try{var p=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(!p)return 'noplayer';" +
+            (if (q == "auto") "if(p.setPlaybackQualityRange)p.setPlaybackQualityRange('auto');return 'ok';" else
+            "var a=p.getAvailableQualityLevels?p.getAvailableQualityLevels():[];var order=['highres','hd2160','hd1440','hd1080','hd720','large','medium','small','tiny'];var i=order.indexOf('$q');var pick='$q';if(a.length&&a.indexOf(pick)<0){for(var k=i+1;k<order.length;k++){if(a.indexOf(order[k])>=0){pick=order[k];break}}}" +
+            "if(p.setPlaybackQualityRange)p.setPlaybackQualityRange(pick,pick);if(p.setPlaybackQuality)p.setPlaybackQuality(pick);return pick;") + "}catch(e){return 'err'}})()"
+        web.evaluateJavascript(js) { r ->
+            if (toast) Toast.makeText(this, if (r.contains("noplayer")) "افتح فيديو الأول وبعدين اختار الجودة" else if (r.contains("err")) "تعذر ضبط الجودة" else "تم ضبط الجودة", Toast.LENGTH_SHORT).show()
+        }
+    }
     private lateinit var urlBox: EditText
     private lateinit var progress: ProgressBar
     private lateinit var fab: TextView
@@ -283,6 +307,7 @@ class MainActivity : Activity() {
         }
         bar.addView(urlBox, LinearLayout.LayoutParams(0, dp(40), 1f))
         bar.addView(btn("⟳") { web.reload() })
+        bar.addView(btn("HD") { pickQuality() })
         col.addView(bar, LinearLayout.LayoutParams(-1, -2))
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; visibility = View.GONE }
         col.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
@@ -315,6 +340,11 @@ class MainActivity : Activity() {
                 urlBox.setText(url)
                 v.evaluateJavascript(AdBlock.cosmeticJs(android.net.Uri.parse(url).host ?: ""), null)
                 v.evaluateJavascript(PAGE_JS) { res -> res?.let { collect(it) } }
+                val q = Store.prefs().getString("ytq", "") ?: ""
+                if (q.isNotEmpty() && (v.url ?: "").contains("youtube.com")) {
+                    v.postDelayed({ applyQuality(q, false) }, 2500)
+                    v.postDelayed({ applyQuality(q, false) }, 6000)
+                }
             }
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean = !r.url.scheme.orEmpty().startsWith("http") || AdBlock.shouldBlock(r.url)
         }
