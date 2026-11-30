@@ -7,22 +7,21 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Fallback resolver: our own cobalt server (Railway free plan, API-key protected).
- * Used when the on-device paths found nothing. The key is baked in at build time from a GitHub secret
- * (BuildConfig.COBALT_KEY), so it is NOT in the repo, but anyone can extract it from the APK.
+ * Fallback resolver: goes through our Cloudflare Worker proxy (/c), which holds the cobalt API key
+ * as a server-side secret and rate-limits requests. No key is in the app or in this repo.
  */
 object CobaltFast {
     private val hostRe = Regex("(youtube\\.com|youtu\\.be|tiktok\\.com|instagram\\.com|facebook\\.com|fb\\.watch|x\\.com|twitter\\.com|reddit\\.com|redd\\.it|pinterest\\.com|pin\\.it|snapchat\\.com|soundcloud\\.com|twitch\\.tv|vimeo\\.com|dailymotion\\.com|bsky\\.app|streamable\\.com|loom\\.com|tumblr\\.com|vk\\.com|ok\\.ru|bilibili\\.com|rutube\\.ru)")
     private val http by lazy { App.client.newBuilder().callTimeout(30, TimeUnit.SECONDS).build() }
 
-    fun enabled() = BuildConfig.COBALT_KEY.isNotBlank() && BuildConfig.COBALT_URL.isNotBlank()
+    fun enabled() = BuildConfig.COBALT_URL.isNotBlank()
     fun supports(url: String) = enabled() && hostRe.containsMatchIn(url)
 
     private fun call(url: String, mode: String): JSONObject? = try {
         val body = JSONObject().put("url", url).put("videoQuality", "1080").put("downloadMode", mode)
             .put("filenameStyle", "basic").put("youtubeVideoCodec", "h264").toString()
-        val r = Request.Builder().url(BuildConfig.COBALT_URL.trimEnd('/') + "/")
-            .header("Accept", "application/json").header("Authorization", "Api-Key " + BuildConfig.COBALT_KEY)
+        val r = Request.Builder().url(BuildConfig.COBALT_URL)
+            .header("Accept", "application/json")
             .post(body.toRequestBody("application/json".toMediaType())).build()
         http.newCall(r).execute().use { JSONObject(it.body?.string() ?: "{}") }
     } catch (_: Exception) { null }

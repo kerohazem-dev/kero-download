@@ -10,10 +10,9 @@ android {
         applicationId = "com.kerohazem.kerodownload"
         minSdk = 24
         targetSdk = 34
-        versionCode = 24
-        versionName = "3.3"
-        buildConfigField("String", "COBALT_URL", "\"https://kero-cobalt-production.up.railway.app\"")
-        buildConfigField("String", "COBALT_KEY", "\"" + (System.getenv("COBALT_KEY") ?: "") + "\"")
+        versionCode = 25
+        versionName = "3.4"
+        buildConfigField("String", "COBALT_URL", "\"https://kero-download.kerohazem405.workers.dev/c\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }
