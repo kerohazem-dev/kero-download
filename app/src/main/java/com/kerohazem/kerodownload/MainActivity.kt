@@ -302,6 +302,7 @@ class MainActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(CARD); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4)) }
         fun btn(t: String, a: () -> Unit) = TextView(this).apply { text = t; textSize = 20f; setTextColor(TXT); setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { a() } }
+        bar.addView(btn("⌂") { showTab(0) })
         bar.addView(btn("‹") { if (web.canGoBack()) web.goBack() })
         urlBox = EditText(this).apply {
             setTextColor(TXT); textSize = 13f; maxLines = 1; background = bg(BG, 18); setPadding(dp(12), 0, dp(12), 0)
