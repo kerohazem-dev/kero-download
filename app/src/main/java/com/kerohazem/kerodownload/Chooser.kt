@@ -28,7 +28,7 @@ object Chooser {
     }
 
     /** StreamInfo with the canonical URL first, then the original, with one retry for transient failures. */
-    private fun streamInfo(url: String): StreamInfo {
+    internal fun streamInfo(url: String): StreamInfo {
         val c = canon(url)
         var last: Exception? = null
         for (u in if (c == url) listOf(c, c) else listOf(c, c, url)) {
@@ -37,6 +37,7 @@ object Chooser {
         throw last ?: Exception("no info")
     }
 
+    fun resOf(label: String?) = resNum(label)
     private fun resNum(r: String?) = Regex("\\d+").find(r ?: "")?.value?.toIntOrNull() ?: 0
 
     /**
@@ -148,7 +149,7 @@ object Chooser {
         return Opt("$tag • $file", listOf(u), ext, kind)
     }
 
-    private fun fromInfo(info: StreamInfo): List<Opt> {
+    internal fun fromInfo(info: StreamInfo): List<Opt> {
         val out = ArrayList<Opt>()
         val audios = info.audioStreams
         val bestM4a = audios.filter { it.format?.suffix == "m4a" }.maxByOrNull { it.averageBitrate }

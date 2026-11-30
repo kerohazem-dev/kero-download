@@ -40,8 +40,62 @@ class ShareActivity : Activity() {
         }
         root.addView(sheet, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
+        val pl = Playlists.listId(url)
+        if (pl != null) playlistLoading(pl, Chooser.canon(url).contains("watch?v=")) else startSingle()
+    }
+
+    private fun startSingle() {
         loading()
         cancel = Chooser.resolve(this, url) { title, thumb, opts -> show(title, thumb, opts) }
+    }
+
+    private fun playlistLoading(id: String, hasVideo: Boolean) {
+        sheet.removeAllViews(); handle()
+        sheet.addView(text("رابط فيه قائمة تشغيل", 20f, "#111111", true))
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(24), 0, dp(24)) }
+        row.addView(ProgressBar(this), LinearLayout.LayoutParams(dp(28), dp(28)))
+        row.addView(text("  جاري قراءة القائمة...", 15f, "#666666"))
+        sheet.addView(row)
+        Thread {
+            val l = try { Playlists.fetch(id) } catch (e: Exception) { null }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (l == null || l.items.isEmpty()) { if (hasVideo) startSingle() else playlistFailed(); return@runOnUiThread }
+                playlistChoice(l, hasVideo)
+            }
+        }.start()
+    }
+
+    private fun playlistFailed() {
+        sheet.removeAllViews(); handle()
+        sheet.addView(text("ماقدرتش أقرا القائمة دي (ممكن تكون خاصة أو فاضية).", 15f, "#444444").apply { setPadding(0, dp(20), 0, dp(14)) })
+        sheet.addView(button("إغلاق") { finish() })
+    }
+
+    private fun playlistChoice(l: Playlists.Listing, hasVideo: Boolean) {
+        sheet.removeAllViews(); handle()
+        sheet.addView(text(l.name.take(60), 18f, "#111111", true))
+        val n = l.items.size
+        sheet.addView(text(if (l.truncated) "أول $n فيديو من القائمة" else "$n فيديو في القائمة", 13f, "#888888").apply { setPadding(0, dp(4), 0, dp(6)) })
+        sheet.addView(button("القائمة كاملة: فيديو حتى 720p") { playlistRun(l, "720") })
+        sheet.addView(button("القائمة كاملة: أعلى جودة") { playlistRun(l, "max") })
+        sheet.addView(button("القائمة كاملة: صوت فقط") { playlistRun(l, "audio") })
+        if (hasVideo) sheet.addView(button("الفيديو ده بس") { startSingle() })
+    }
+
+    private fun playlistRun(l: Playlists.Listing, mode: String) {
+        sheet.removeAllViews(); handle()
+        sheet.addView(text("تحميل القائمة", 20f, "#111111", true))
+        val st = text("جاري تجهيز 0/${l.items.size}...", 15f, "#666666").apply { setPadding(0, dp(18), 0, dp(6)) }
+        sheet.addView(st)
+        sheet.addView(text("التحميل بيبدأ لكل فيديو أول ما يتجهز، وتقدر تقفل الشاشة دي وتتابع من تبويب التحميلات.", 12f, "#999999"))
+        sheet.addView(button("إغلاق") { finish() })
+        val app = applicationContext
+        Thread {
+            Playlists.queueAll(app, l.items, mode) { d, t, f ->
+                runOnUiThread { st.text = if (d < t) "جاري تجهيز $d/$t..." else "تمت إضافة ${t - f} فيديو للتحميل" + if (f > 0) " ($f فشلوا)" else "" }
+            }
+        }.start()
     }
 
     private fun text(s: String, size: Float, color: String, bold: Boolean = false) = TextView(this).apply {
