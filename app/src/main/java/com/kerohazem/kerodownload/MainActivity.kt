@@ -226,10 +226,10 @@ class MainActivity : Activity() {
         card.addView(TextView(this).apply { text = "creat by KeRo Hazem"; setTextColor(TXT); textSize = 16f; setPadding(0, dp(4), 0, dp(2)); letterSpacing = 0.05f })
         card.addView(TextView(this).apply { text = "النسخة " + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }); setTextColor(SUB); textSize = 12f })
         card.addView(TextView(this).apply {
-            text = "التحقق من تحديث"; setTextColor(Color.parseColor("#2A1A00")); textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD)
+            text = "صفحة الإصدارات (تحديث يدوي)"; setTextColor(Color.parseColor("#2A1A00")); textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, android.graphics.Typeface.BOLD)
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#FFB020"), Color.parseColor("#FF7A18"))).apply { cornerRadius = dp(22).toFloat() }
             setPadding(dp(24), dp(10), dp(24), dp(10))
-            setOnClickListener { Updater.check(this@MainActivity) }
+            setOnClickListener { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kerohazem-dev/kero-download/releases/latest"))) } catch (_: Exception) {} }
         }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12); gravity = Gravity.CENTER_HORIZONTAL })
         col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
 
