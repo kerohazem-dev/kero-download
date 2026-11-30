@@ -340,6 +340,7 @@ class MainActivity : Activity() {
                 urlBox.setText(url)
                 v.evaluateJavascript(AdBlock.cosmeticJs(android.net.Uri.parse(url).host ?: ""), null)
                 v.evaluateJavascript(PAGE_JS) { res -> res?.let { collect(it) } }
+                if (!url.contains("youtube.com")) v.evaluateJavascript(VideoQ.JS, null)
                 val q = Store.prefs().getString("ytq", "") ?: ""
                 if (q.isNotEmpty() && (v.url ?: "").contains("youtube.com")) {
                     v.postDelayed({ applyQuality(q, false) }, 2500)
